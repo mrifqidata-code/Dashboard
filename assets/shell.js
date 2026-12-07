@@ -3,7 +3,32 @@
 (function(){
 'use strict';
 const ROOT = new URL('../', document.currentScript.src).href;
-const CENTERS = ['KLM','KWC','PML','BTU','TMP','HIB'];
+/* ---------- Area saya: daftar center yang dipakai di semua halaman ----------
+   Bawaan = area yang dipakai saat ini. TMP & HIB masih ada di feed tetapi tidak dipakai;
+   tetap tersedia di pemilih Area supaya data lama tidak hilang. */
+const AREA_KEY = 'dashboardApp.areas';
+const AREA_DEFAULT = ['KLM','KWC','PML','BTU','PDP','PLT'];
+const AREA_EXTRA = ['TMP','HIB'];
+const AREA_KNOWN = AREA_DEFAULT.concat(AREA_EXTRA);
+const cleanCode = s => String(s == null ? '' : s).toUpperCase().trim();
+const areas = {
+  get(){
+    const a = lsGet(AREA_KEY);
+    if (!Array.isArray(a)) return AREA_DEFAULT.slice();
+    const seen = new Set(), out = [];
+    a.forEach(x => { const c = cleanCode(x); if (/^[A-Z]{2,5}$/.test(c) && !seen.has(c)){ seen.add(c); out.push(c); } });
+    return out.length ? out : AREA_DEFAULT.slice();
+  },
+  set(list){
+    const seen = new Set(), out = [];
+    (list || []).forEach(x => { const c = cleanCode(x); if (/^[A-Z]{2,5}$/.test(c) && !seen.has(c)){ seen.add(c); out.push(c); } });
+    lsSet(AREA_KEY, out.length ? out : AREA_DEFAULT.slice());
+  },
+  known(){ return AREA_KNOWN.slice(); },
+  isDefault(){ const a = areas.get(); return a.length === AREA_DEFAULT.length && AREA_DEFAULT.every(c => a.includes(c)); }
+};
+const centers = () => areas.get();
+const CENTERS = areas.get();
 const ICON = {
   center: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
   sa: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 11l2 2 3.5-4"/></svg>',
@@ -110,7 +135,7 @@ const center = {
 // Baris tombol Semua / KLM / KWC / …; onChange dipanggil dengan kode center atau 'ALL'
 function centerChips(el, list, onChange, opts){
   opts = opts || {};
-  const cur = center.get(), items = (opts.all===false ? [] : ['ALL']).concat(list || CENTERS);
+  const cur = center.get(), items = (opts.all===false ? [] : ['ALL']).concat(list || centers());
   const sel = items.includes(cur) ? cur : items[0];
   el.classList.add('cchips'); el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Pilih center');
   el.innerHTML = items.map(c => `<button type="button" class="cchip" data-c="${esc(c)}" aria-pressed="${c===sel}">${c==='ALL' ? 'Semua' : esc(c)}</button>`).join('');
@@ -150,12 +175,71 @@ const font = {
 };
 font.apply(font.get());
 
+/* ---------- Pemilih Area (area saya) ---------- */
+// Subjudul header yang isinya daftar center (mis. "KLM · KWC · PML · ...") ikut daftar area aktif.
+function syncBrandCenters(){
+  const p = document.querySelector('.top-inner .brand p');
+  if (!p) return;
+  const t = p.textContent.trim();
+  if (/^(?:[A-Z]{2,5}\s*[·•|]\s*)+[A-Z]{2,5}$/.test(t)) p.textContent = centers().join(' · ');
+}
+function mountAreaPicker(){
+  const top = document.querySelector('.top-inner');
+  if (!top || document.getElementById('daAreaBtn')) return;
+  const host = top.querySelector('.right') || top.querySelector('.sync') || top;
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'daAreaBtn'; btn.className = 'areabtn';
+  btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
+  const paint = () => {
+    const list = centers();
+    btn.title = 'Area saya: ' + list.join(', ');
+    btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9"/><circle cx="18.5" cy="18" r="2.5"/></svg><span>Area <b>${list.length}</b></span>`;
+  };
+  paint();
+  host.appendChild(btn);
+  let panel = null;
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const onDoc = e => { if (panel && !panel.contains(e.target) && !btn.contains(e.target)) close(); };
+  function close(){
+    if (panel){ panel.remove(); panel = null; }
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('pointerdown', onDoc, true);
+  }
+  function open(){
+    close();
+    const cur = centers();
+    panel = document.createElement('div');
+    panel.className = 'areapanel'; panel.id = 'daAreaPanel';
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Pilih area');
+    panel.innerHTML = `<div class="ap-head"><b>Area saya</b><small>Centang area yang dipakai di Center, Student Advisor, dan Kelas.</small></div>
+      <div class="ap-list">${areas.known().map(c => `<label><input type="checkbox" value="${esc(c)}"${cur.includes(c) ? ' checked' : ''}><span>${esc(c)}</span>${AREA_DEFAULT.includes(c) ? '' : '<em>di luar area</em>'}</label>`).join('')}</div>
+      <div class="ap-foot"><button type="button" class="ap-reset">Bawaan</button><button type="button" class="ap-save">Terapkan</button></div>`;
+    document.body.appendChild(panel);
+    const r = btn.getBoundingClientRect();
+    panel.style.top = Math.round(r.bottom + 8) + 'px';
+    panel.style.right = Math.max(12, Math.round(innerWidth - r.right)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    panel.querySelector('.ap-save').addEventListener('click', () => {
+      const sel = Array.from(panel.querySelectorAll('input:checked')).map(x => x.value);
+      if (!sel.length){ panel.querySelector('.ap-list').classList.add('shake'); return; }
+      areas.set(sel); close(); location.reload();
+    });
+    panel.querySelector('.ap-reset').addEventListener('click', () => { areas.set(AREA_DEFAULT); close(); location.reload(); });
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDoc, true);
+  }
+  btn.addEventListener('click', () => { panel ? close() : open(); });
+}
+
 /* ---------- Navigasi ---------- */
 function mountNav(pageId){
   const owns = s => s.id===pageId || (s.tabs || []).some(t => t.id===pageId);
   const cat = NAV.find(c => c.subs.some(owns)) || NAV[0];
   const cur = cat.subs.find(owns);
   const top = document.querySelector('.top-inner');
+  mountAreaPicker();
+  syncBrandCenters();
   if (top){
     const nav = document.createElement('nav');
     nav.className = 'appnav'; nav.setAttribute('aria-label', 'Kategori');
@@ -188,6 +272,6 @@ function mountNav(pageId){
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
 }
 
-window.DA = {ROOT, CENTERS, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, font,
+window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, mountAreaPicker, font,
   PIN_KEY, privateApi, isPinErr};
 })();

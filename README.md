@@ -3,6 +3,11 @@
 Aplikasi web ringan (tanpa server, tanpa build) untuk membuka dashboard dari HP. Satu aplikasi, tiga kategori
 (menu bawah), masing-masing dengan sub-menu (menu atas). Pilihan center (Semua / KLM / …) diingat di semua halaman.
 
+**Area saya** diatur lewat tombol **Area** di kanan atas: centang center yang dipakai, lalu **Terapkan**
+(bawaan: KLM, KWC, PML, BTU, PDP, PLT). Pilihan disimpan di perangkat (`dashboardApp.areas`) dan berlaku di
+semua halaman. Center yang tidak dicentang disembunyikan dari tab, filter, dan total "Semua center" —
+datanya tetap ada di feed, jadi tinggal dicentang lagi kalau perlu. Tombol **Bawaan** mengembalikan daftar awal.
+
 | Kategori | Sub-menu | Folder | Sumber data |
 |---|---|---|---|
 | **Center** | Rekap Acquisition (harian / mingguan / bulanan; tab Weekly = satu baris per minggu) | `center/` | Feed Rekap Harian, Feed Rekap Bulanan, Feed Rekap Mingguan Area |

@@ -34,8 +34,8 @@
 
   --rope:#D7E6EC;
 
-  /* warna seri (center): teal, biru, emas, ungu, koral, hijau */
-  --s1:#2FC3C6; --s2:#1B6FB5; --s3:#E39A18; --s4:#7A6FD0; --s5:#E06B6B; --s6:#2FA36B;
+  /* warna seri (center): teal, biru, emas, ungu, koral, hijau, magenta, baja */
+  --s1:#2FC3C6; --s2:#1B6FB5; --s3:#E39A18; --s4:#7A6FD0; --s5:#E06B6B; --s6:#2FA36B; --s7:#B85ACB; --s8:#5B7C99;
 
   --shadow:0 1px 2px rgba(12,52,80,.05),0 6px 18px rgba(12,52,80,.07);
 }
@@ -60,7 +60,7 @@
 
     --rope:#22343A;
 
-    --s1:#35C6C9; --s2:#5AA9E6; --s3:#F0B84A; --s4:#9A90E0; --s5:#E88888; --s6:#4CB985;
+    --s1:#35C6C9; --s2:#5AA9E6; --s3:#F0B84A; --s4:#9A90E0; --s5:#E88888; --s6:#4CB985; --s7:#D98BD9; --s8:#8FB4CC; --s7:#D98BD9; --s8:#8FB4CC;
 
     --shadow:0 1px 2px rgba(0,0,0,.45);
   }
@@ -83,7 +83,7 @@
 
   --rope:#22343A;
 
-  --s1:#35C6C9; --s2:#5AA9E6; --s3:#F0B84A; --s4:#9A90E0; --s5:#E88888; --s6:#4CB985;
+  --s1:#35C6C9; --s2:#5AA9E6; --s3:#F0B84A; --s4:#9A90E0; --s5:#E88888; --s6:#4CB985; --s7:#D98BD9; --s8:#8FB4CC;
 
   --shadow:0 1px 2px rgba(0,0,0,.45);
 }

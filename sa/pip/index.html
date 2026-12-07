@@ -58,7 +58,7 @@ const statTone = s => s==='PIP' ? 'r' : s==='Watch' ? 'y' : s==='OK' ? 'g' : '';
 
 function dist(t, label){
   if (!t) return '';
-  const n = b => t.val(b, center) || 0, all = n('P1') + n('P2') + n('P3');
+  const n = b => (center === 'ALL' ? t.sum(b, DA.CENTERS) : t.val(b, center)) || 0, all = n('P1') + n('P2') + n('P3');
   const col = {P1:'var(--good)', P2:'var(--warn)', P3:'var(--crit)'};
   return `<div class="card"><h3>${esc(label)}</h3>
     <div class="stack">${['P1','P2','P3'].map(b => `<i style="width:${all ? n(b)/all*100 : 0}%;background:${col[b]}" title="${b}: ${n(b)}"></i>`).join('')}</div>
@@ -69,7 +69,8 @@ function render(secs){
   const sec = secs['05 PIP'];
   const A = R.table(sec, /^A\. DISTRIBUSI BAND/i), B = R.table(sec, /^B\. DISTRIBUSI BAND/i), C = R.table(sec, /^C\. ADVISOR SCORECARD/i);
   if (!C) return R.empty('Scorecard belum terbaca', 'Bagian "C. Advisor scorecard" tidak ditemukan di tab 05 PIP.');
-  const all = C.rows.filter(r => r[C.col] && C.get(r, 'Branch'));
+  // Hanya area saya; advisor di center lain tidak ikut ditampilkan/dihitung.
+  const all = C.rows.filter(r => r[C.col] && DA.CENTERS.includes(String(C.get(r, 'Branch') || '').toUpperCase().trim()));
   const present = DA.CENTERS.filter(c => all.some(r => C.get(r, 'Branch')===c));
   center = DA.centerChips($('#cChips'), present, c => { center = c; view.redraw(); });
   const month = R.monthOf(sec);

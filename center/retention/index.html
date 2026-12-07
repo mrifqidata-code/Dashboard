@@ -73,30 +73,49 @@ function render(secs){
   if (!A) return R.empty('Tabel retention belum terbaca', 'Bagian "A. Cohort bulan berjalan" tidak ditemukan di tab 03 Retention.');
   const month = R.monthOf(sec);
   $('#sub').textContent = `Cohort ${month}${center==='ALL' ? '' : ' · ' + center}`;
-  const key = center==='ALL' ? 'TOTAL' : center, row = A.row(key), tot = A.row('TOTAL');
+  const isAll = center === 'ALL', key = isAll ? 'semua center' : center;
+  const row = isAll ? null : A.row(center);
   const v = (r, n) => r ? R.num(A.get(r, n)) : null;
-  const cohort = v(row, 'Cohort');
+  // "Semua center" = jumlah area saya, bukan baris TOTAL sheet yang masih memuat center tersembunyi.
+  // Tabel retention berbaris per center, jadi jumlahkan kolomnya (bukan t.sum yang menjumlah baris metrik).
+  const sum = n => { let s = 0, any = false; DA.CENTERS.forEach(c => { const x = v(A.row(c), n); if (x != null){ s += x; any = true; } }); return any ? s : null; };
+  const g = n => isAll ? sum(n) : v(row, n);
+  const cohort = g('Cohort');
   let html = '';
   if (!cohort){
-    html += R.empty(`Belum ada cohort retention untuk ${key}`, `Belum ada murid ${esc(key)} yang Last Class Date-nya jatuh di ${esc(month)}.`);
+    html += R.empty(`Belum ada cohort retention untuk ${esc(key)}`, `Belum ada murid ${esc(key)} yang Last Class Date-nya jatuh di ${esc(month)}.`);
   } else {
-    const rr = v(row, 'RETENTION RATE'), cr = v(row, 'Churn Rate'), totRR = v(tot, 'RETENTION RATE');
-    const tone = center==='ALL' || rr==null || totRR==null ? '' : rr >= totRR ? 'g' : rr < totRR*0.8 ? 'r' : 'y';
+    const paid = g('Paid'), churn = g('Churn');
+    const rr = isAll ? (cohort ? paid / cohort * 100 : null) : v(row, 'RETENTION RATE');
+    const cr = isAll ? (cohort ? churn / cohort * 100 : null) : v(row, 'Churn Rate');
+    // Pembanding "area" = area saya (bukan baris TOTAL sheet yang memuat center tersembunyi).
+    const areaCohort = sum('Cohort'), areaPaid = sum('Paid');
+    const totRR = areaCohort ? areaPaid / areaCohort * 100 : null;
+    const cov = isAll ? (() => { let n2 = 0, d = 0; DA.CENTERS.forEach(c => { const r2 = A.row(c); if (!r2) return; const co = R.num(A.get(r2, 'Cohort')), cv = R.num(A.get(r2, 'Coverage %')); if (co && cv != null){ n2 += cv * co; d += co; } }); return d ? n2 / d : null; })() : v(row, 'Coverage %');
+    const tone = isAll || rr==null || totRR==null ? '' : rr >= totRR ? 'g' : rr < totRR*0.8 ? 'r' : 'y';
     html += `<div class="kpis">
-      ${R.kpi('Retention rate', R.fmtPct(rr), `${R.fmt(v(row,'Paid'),0)} dari ${R.fmt(cohort,0)} murid${center==='ALL' ? '' : ` · area ${R.fmtPct(totRR)}`}`, tone)}
-      ${R.kpi('Churn rate', R.fmtPct(cr), `${R.fmt(v(row,'Churn'),0)} murid churn`)}
+      ${R.kpi('Retention rate', R.fmtPct(rr), `${R.fmt(paid,0)} dari ${R.fmt(cohort,0)} murid${isAll ? '' : ` · area ${R.fmtPct(totRR)}`}`, tone)}
+      ${R.kpi('Churn rate', R.fmtPct(cr), `${R.fmt(churn,0)} murid churn`)}
       ${R.kpi('Cohort', R.fmt(cohort,0), 'murid selesai kelas bulan ini')}
-      ${R.kpi('Coverage', R.fmtPct(v(row,'Coverage %')), 'sudah dihubungi tim retensi')}
+      ${R.kpi('Coverage', R.fmtPct(cov), 'sudah dihubungi tim retensi')}
     </div>`;
-    const items = STATUS.map(([k, label, color]) => ({label, color, n: v(row, k) || 0})).filter(x => x.n > 0);
+    const items = STATUS.map(([k, label, color]) => ({label, color, n: g(k) || 0})).filter(x => x.n > 0);
     html += `<div class="sec-head"><h2>Status follow-up · ${center==='ALL' ? 'semua center' : esc(key)}</h2></div>
       <div class="card"><div class="stack">${items.map(x => `<i style="width:${x.n/cohort*100}%;background:${x.color}" title="${esc(x.label)}: ${x.n}"></i>`).join('')}</div>
       <div style="margin-top:12px">${R.bars(items.map(x => ({label:x.label, value:x.n, text:R.fmt(x.n,0), sub:R.fmtPct(x.n/cohort*100,0)})), {max: cohort})}</div></div>`;
   }
-  if (center==='ALL'){
-    const rows = DA.CENTERS.map(c => ({c, r: A.row(c)})).filter(x => x.r && v(x.r, 'Cohort'));
+  if (isAll){
+    const vals = r => r ? {cohort: v(r,'Cohort'), paid: v(r,'Paid'), churn: v(r,'Churn'), rr: v(r,'RETENTION RATE'), cr: v(r,'Churn Rate'), cov: v(r,'Coverage %')} : null;
+    const rows = DA.CENTERS.map(c => ({c, d: vals(A.row(c))})).filter(x => x.d && x.d.cohort);
+    const acc = {cohort:0, paid:0, churn:0, covN:0, covD:0};
+    rows.forEach(x => { const d = x.d; acc.cohort += d.cohort || 0; acc.paid += d.paid || 0; acc.churn += d.churn || 0; if (d.cohort && d.cov != null){ acc.covN += d.cov * d.cohort; acc.covD += d.cohort; } });
+    const areaVals = {cohort: acc.cohort, paid: acc.paid, churn: acc.churn,
+      rr: acc.cohort ? acc.paid / acc.cohort * 100 : null,
+      cr: acc.cohort ? acc.churn / acc.cohort * 100 : null,
+      cov: acc.covD ? acc.covN / acc.covD : null};
+    const mk = (label, d, isTot) => ({cls: isTot ? 'tot' : '', cells:[label, R.fmt(d.cohort,0), R.fmt(d.paid,0), R.fmt(d.churn,0), R.fmtPct(d.rr), R.fmtPct(d.cr), R.fmtPct(d.cov)]});
     html += `<div class="sec-head"><h2>Per center</h2></div>` + R.tbl(['Center','Cohort','Paid','Churn','Retention','Churn rate','Coverage'],
-      rows.concat(tot ? [{c:'TOTAL', r: tot, tot: true}] : []).map(x => ({cls: x.tot ? 'tot' : '', cells:[esc(x.c), R.fmt(v(x.r,'Cohort'),0), R.fmt(v(x.r,'Paid'),0), R.fmt(v(x.r,'Churn'),0), R.fmtPct(v(x.r,'RETENTION RATE')), R.fmtPct(v(x.r,'Churn Rate')), R.fmtPct(v(x.r,'Coverage %'))]})));
+      rows.map(x => mk(esc(x.c), x.d)).concat(acc.cohort ? [mk('TOTAL', areaVals, true)] : []));
     const none = DA.CENTERS.filter(c => !rows.some(x => x.c===c));
     if (none.length) html += `<p class="note">Belum ada cohort bulan ini: ${esc(none.join(', '))}.</p>`;
   }

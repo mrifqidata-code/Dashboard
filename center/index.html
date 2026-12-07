@@ -218,7 +218,7 @@ table.weekly{min-width:720px}
     <div class="logo" aria-hidden="true"><img src="../assets/sparks-mark.png" alt="" width="34" height="34"></div>
     <div class="brand">
       <h1>Rekap Acquisition</h1>
-      <p>KLM · KWC · PML · BTU · TMP · HIB</p>
+      <p>KLM · KWC · PML · BTU · PDP · PLT</p>
     </div>
     <div class="right">
       <span class="sync" id="status">Memuat…</span>
@@ -281,8 +281,9 @@ const SRC = {
   // IMPORTRANGE tab "Feed Harian": satu baris per tanggal per center (Acquisition = FP SD, Revenue dari Revenue Record).
   day:   {id:'1rUNdkegRQQ6PICdcb1-9uQzTZAfQk8e_vPDMNX8zmyw', name:'Feed Rekap Harian', cache:'rekapLite.day.v1'}
 };
-const CENTERS = ['KLM','KWC','PML','BTU','TMP','HIB'];
-const CCOLOR = {KLM:'var(--s1)',KWC:'var(--s2)',PML:'var(--s3)',BTU:'var(--s4)',TMP:'var(--s5)',HIB:'var(--s6)'};
+// Area saya: daftar center mengikuti pilihan di tombol "Area" (bawaan KLM, KWC, PML, BTU, PDP, PLT).
+const CENTERS = DA.centers();
+const CCOLOR = {KLM:'var(--s1)',KWC:'var(--s2)',PML:'var(--s3)',BTU:'var(--s4)',PDP:'var(--s5)',PLT:'var(--s6)',TMP:'var(--s7)',HIB:'var(--s8)'};
 // Threshold sama dengan bawaan dashboard Rekap Mingguan Area di claude.ai
 const TH = { acq:{green:100, red:90}, rev:{green:100, red:90}, cvr:{green:45, red:35}, dp:{green:80, red:70} };
 const ST = { g:{label:'Hijau', icon:'✓', rank:0, emoji:'🟢'}, y:{label:'Kuning', icon:'!', rank:1, emoji:'🟡'}, r:{label:'Merah', icon:'✕', rank:2, emoji:'🔴'} };

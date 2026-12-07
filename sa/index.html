@@ -227,7 +227,8 @@ main{padding-top:16px}
 // Agar bisa dibaca dari luar claude.ai, Sheet ini harus dibagikan "Siapa saja yang memiliki link" (Viewer).
 const FEED_ID = '1Jty6C-Ss4Un5MVyZ73O6qGmM4Fa_97_r_2yqJb7Wb-s';
 const FEED_URL = `https://docs.google.com/spreadsheets/d/${FEED_ID}/edit`;
-const CENTERS = ['KLM','KWC','PML','BTU','TMP','HIB'];
+// Area saya: daftar center mengikuti pilihan di tombol "Area" (bawaan KLM, KWC, PML, BTU, PDP, PLT).
+const CENTERS = DA.centers();
 const REV_UNIT = 1000;              // kolom Revenue di Exboard dalam ribuan rupiah ("95,000" = Rp 95 jt)
 const LOW = 0.7;                    // merah = 30% di bawah rata-rata area (aturan yang sama dengan tab 02B)
 const CACHE_KEY = 'saLite.cache.v1';
@@ -490,8 +491,10 @@ function render(){
   if (!data){ if (!pulling) el.innerHTML = `<div class="empty-state"><h2>Belum ada data</h2><p>Data belum pernah berhasil ditarik di perangkat ini. Periksa pesan di atas, lalu ketuk tombol tarik ulang.</p></div>`; return; }
   $('#period').textContent = data.period ? `Periode ${data.period}` : 'Student Advisor';
 
-  const area = agg(data.sas);
-  const list = ui.center==='ALL' ? data.sas : data.sas.filter(s => s.center===ui.center);
+  // Hanya area saya yang dihitung; baris area lain di feed tetap tersimpan di cache.
+  const mine = data.sas.filter(s => CENTERS.includes(s.center));
+  const area = agg(mine);
+  const list = ui.center==='ALL' ? mine : mine.filter(s => s.center===ui.center);
   const t = agg(list), k = ui.sort;
   const on = list.filter(active).sort((a,b) => {
     const va = a[k], vb = b[k];
@@ -565,7 +568,7 @@ function render(){
 
 function renderFoot(){
   const parts = [];
-  if (data) parts.push(`<span>${data.sas.length} SA · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
+  if (data) parts.push(`<span>${data.sas.filter(s => CENTERS.includes(s.center)).length} SA · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
   if (data && data.src === 'calc'){
     parts.push(`<span>Sumber: dihitung langsung dari tab <b>Register Trial</b> (funnel & age group), <b>Student Database</b> (FP SD), dan <b>Revenue Record</b> (revenue) di Exboard untuk ${esc(data.period)}. Rumus sama dengan tab 02B Acquisition SA; sel Tanggal Full Payment berformat teks dibaca toleran, dan sel Show Up berisi teks "TRUE" tidak terbaca via query (show up bisa 1–3 baris lebih rendah).</span>`);
   } else if (data){

@@ -63,6 +63,24 @@ function table(sec, re){
     t.row = label => t.rows.find(r => label instanceof RegExp ? label.test(r[c] || '') : T(r[c]).toLowerCase()===T(label).toLowerCase()) || null;
     // Tabel "Metric, , KLM, KWC, … TOTAL": nilai metrik untuk satu center (ALL = TOTAL)
     t.val = (metric, center) => { const r = t.row(metric); return r ? num(t.get(r, center==='ALL' ? 'TOTAL' : center)) : null; };
+    // Jumlah beberapa center dari kolomnya masing-masing. Dipakai untuk "Semua center" supaya
+    // kolom TOTAL sheet (yang bisa memuat center di luar Area saya) tidak ikut terhitung.
+    t.sum = (metric, list) => {
+      const r = t.row(metric); if (!r) return null;
+      let s = 0, any = false;
+      (list || []).forEach(c => { const v = num(t.get(r, c)); if (v != null){ s += v; any = true; } });
+      return any ? s : null;
+    };
+    // Rata-rata berbobot: nilai % per center ditimbang bobotnya (mis. kapasitas kursi center itu)
+    t.wavg = (metric, list, weights) => {
+      const r = t.row(metric); if (!r) return null;
+      let total = 0, den = 0;
+      (list || []).forEach(c => {
+        const v = num(t.get(r, c)), w = weights ? num(weights.get(c)) : 1;
+        if (v != null && w != null && isFinite(w)){ total += v * w; den += w; }
+      });
+      return den ? total / den : null;
+    };
     return t;
   }
   return null;

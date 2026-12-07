@@ -63,12 +63,17 @@ function render(secs){
   if (!D) return R.empty('Tabel coach belum terbaca', 'Bagian "D. Beban coach" tidak ditemukan di tab 11 Coach & Class.');
   const month = R.monthOf(sec), c = center;
   $('#sub').textContent = `Kelas · ${month}${c==='ALL' ? '' : ' · ' + c}`;
-  const val = (t, m) => t ? t.val(m, c) : null;
+  // "Semua center" = jumlah area saya; rasio dihitung ulang dari angka mentah.
+  const mname = m => m instanceof RegExp ? m.source : String(m);
+  const isPct = m => /%|rate|porsi|rata-rata/i.test(mname(m));
+  const val = (t, m) => t ? ((c === 'ALL' && !isPct(m)) ? t.sum(m, DA.CENTERS) : t.val(m, c)) : null;
   const rw = val(A, /^Murid sisa sesi/i);
+  const konsumsi = c === 'ALL' ? (() => { const tp = A.sum(/^Sesi terpakai/i, DA.CENTERS), tt = A.sum(/^Total sesi terjual/i, DA.CENTERS); return tp != null && tt ? tp / tt * 100 : null; })() : val(A, /^% Konsumsi sesi/i);
+  const rwPct = c === 'ALL' ? (() => { const n = A.sum(/^Murid sisa sesi/i, DA.CENTERS), d = A.sum(/^Murid aktif/i, DA.CENTERS); return n != null && d ? n / d * 100 : null; })() : val(A, /^% murid di renewal/i);
   let html = `<div class="kpis">
     ${R.kpi('Murid aktif', R.fmt(val(A, /^Murid aktif/i),0), `${R.fmt(val(A, /^Murid Not Started/i),0)} belum mulai`)}
-    ${R.kpi('Konsumsi sesi', R.fmtPct(val(A, /^% Konsumsi sesi/i)), `rata-rata sisa ${R.fmt(val(A, /^Rata-rata sisa sesi/i))} sesi/murid`)}
-    ${R.kpi('Renewal window', R.fmt(rw,0), `sisa ≤4 sesi · ${R.fmtPct(val(A, /^% murid di renewal/i))}`, rw ? 'y' : '')}
+    ${R.kpi('Konsumsi sesi', R.fmtPct(konsumsi), `rata-rata sisa ${R.fmt(val(A, /^Rata-rata sisa sesi/i))} sesi/murid`)}
+    ${R.kpi('Renewal window', R.fmt(rw,0), `sisa ≤4 sesi · ${R.fmtPct(rwPct)}`, rw ? 'y' : '')}
     ${R.kpi('Naik dari Level F', R.fmtPct(val(B, /^% naik dari Level F/i)), `${R.fmt(val(A, /^Graduated/i),0)} graduated`)}
   </div>`;
 

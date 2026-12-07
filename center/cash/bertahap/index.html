@@ -69,7 +69,17 @@ const add3 = (...v) => v.reduce((t, x) => t + (x || 0), 0);
 function after(sec, re){ for (const r of sec || []) { const i = r.findIndex(x => re.test(x || '')); if (i >= 0) return r[i+1] || ''; } return ''; }
 // Tabel per tanggal (D, E): jumlah kolom `col` untuk tanggal from..to (yyyy-mm-dd, inklusif; null = tanpa batas)
 function sumDates(t, col, from, to){
-  if (!t || t.idx(col) < 0) return null;
+  if (!t) return null;
+  // Kolom TOTAL = jumlah area saya (bukan kolom TOTAL sheet yang bisa memuat center lain).
+  if (col === 'TOTAL' || / TOTAL$/.test(col)){
+    let s = 0, any = false;
+    DA.CENTERS.forEach(c => {
+      const v = sumDates(t, col === 'TOTAL' ? c : col.replace(/ TOTAL$/, ' ' + c), from, to);
+      if (v != null){ s += v; any = true; }
+    });
+    return any ? s : null;
+  }
+  if (t.idx(col) < 0) return null;
   let s = 0;
   t.rows.forEach(r => { const d = R.toIso(r[t.col]); if (d && (!from || d >= from) && (!to || d <= to)) s += R.num(t.get(r, col)) || 0; });
   return s;
@@ -89,7 +99,9 @@ function render(secs){
   const dataDate = R.toIso(after(cb, /^Bayar terakhir paling baru/i));
   $('#sub').textContent = `Cicilan ${month}${dataDate ? ' · data s.d. ' + R.niceDate(dataDate) : ''}${c==='ALL' ? '' : ' · ' + c}`;
 
-  const a = (k, x) => A.val(k, x || c), b = (k, x) => B ? B.val(k, x || c) : null;
+  // "Semua center" = jumlah area saya; semua metrik di halaman ini berupa jumlah/Rp.
+  const pick = (t, k, x) => !t ? null : ((x || c) === 'ALL' ? t.sum(k, DA.CENTERS) : t.val(k, x || c));
+  const a = (k, x) => pick(A, k, x), b = (k, x) => pick(B, k, x);
   // Cicilan bulan berjalan untuk satu center (ALL = TOTAL), dari tabel per tanggal D dan E
   const month0 = x => { const k = x==='ALL' ? 'TOTAL' : x; return {
     due: sumDates(D, k, som, eom), late: sumDates(D, k, som, R.addDays(today, -1)), over: sumDates(D, k, null, peom),
@@ -293,7 +305,8 @@ function drawList(){
   } else {
     // Tiga baris pilihan (status, sisa tagihan, Active) saling mempersempit. Angka di tiap tombol = jumlah murid bila
     // tombol itu dipilih, dengan dua baris lainnya tetap seperti pilihan sekarang.
-    const base = L.data.rows.filter(x => (center === 'ALL' || x.c === center) && needed(x, t)), F = listFilters(t);
+    // "Semua center" = area saya; murid di center tersembunyi tidak ikut didaftar.
+  const base = L.data.rows.filter(x => (center === 'ALL' ? DA.CENTERS.includes(x.c) : x.c === center) && needed(x, t)), F = listFilters(t);
     const G = [
       {attr: 'data-lf', aria: 'Pilih status', opts: F, cur: F.find(f => f[0] === L.f) || F[0]},
       {attr: 'data-la', aria: 'Pilih sisa tagihan', opts: AMOUNTS, cur: AMOUNTS.find(a => a[0] === L.amt) || AMOUNTS[0]},

@@ -61,7 +61,9 @@ const ssSet = v => { try { v ? sessionStorage.setItem(LIST_KEY, JSON.stringify(v
 const norm = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
 function useList(data){
   const S = data.sources.length;
-  names = data.rows.map(r => ({n: r[0], c: r[1], k: norm(r[0]), hits: Object.fromEntries(data.sources.map((s, i) => [s, r[2 + i]]).filter(x => x[1])),
+  // Hanya murid di area saya (center lain disembunyikan).
+  names = data.rows.filter(r => DA.CENTERS.includes(String(r[1] || '').toUpperCase().trim()))
+    .map(r => ({n: r[0], c: r[1], k: norm(r[0]), hits: Object.fromEntries(data.sources.map((s, i) => [s, r[2 + i]]).filter(x => x[1])),
     st: r[2 + S] || '', cy: r[3 + S] || ''}));
   drawFilters();
 }

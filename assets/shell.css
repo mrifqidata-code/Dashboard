@@ -37,3 +37,28 @@
 .cchips::-webkit-scrollbar{display:none}
 .cchip{border:1px solid var(--border-2);background:var(--surface);border-radius:999px;padding:5px 12px;font:inherit;font-weight:700;font-size:13px;letter-spacing:.02em;color:var(--ink-2);cursor:pointer;white-space:nowrap;flex:none}
 .cchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink,#fff);border-color:transparent}
+
+/* ---------- Tombol & panel Area (area saya) ---------- */
+.areabtn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;border:1px solid var(--border-2);background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;flex:none;white-space:nowrap}
+.areabtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.areabtn b{color:var(--ink);font-weight:800}
+.areabtn:hover{background:var(--surface-2);color:var(--ink)}
+.areabtn[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+.areabtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.areapanel{position:fixed;z-index:80;width:min(300px,calc(100vw - 24px));background:var(--surface);border:1px solid var(--border-2);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:12px}
+.ap-head{display:grid;gap:2px;margin-bottom:10px}
+.ap-head b{font-size:14px}
+.ap-head small{color:var(--muted);font-size:11.5px;line-height:1.35}
+.ap-list{display:grid;gap:2px;max-height:min(260px,50vh);overflow:auto;margin:0 -4px 10px;padding:0 4px}
+.ap-list label{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:9px;font-weight:600;font-size:13.5px;cursor:pointer}
+.ap-list label:hover{background:var(--surface-2)}
+.ap-list input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.ap-list em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.ap-foot{display:flex;gap:8px;align-items:center}
+.ap-foot button{font:inherit;font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--border-2);background:var(--surface);color:var(--ink-2)}
+.ap-foot .ap-save{background:var(--accent);border-color:transparent;color:var(--accent-ink,#fff);margin-left:auto}
+.ap-foot button:hover{filter:brightness(.97)}
+.ap-foot button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ap-list.shake{animation:apshake .3s}
+@keyframes apshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (prefers-reduced-motion: reduce){ .ap-list.shake{animation:none} }

@@ -297,7 +297,8 @@ dialog.sheet::backdrop{background:rgba(6,14,16,.5)}
 const FEED_ID = '1TmXlMMf5waCAEn1dS9W7_MKzK028Kkfmvwy5RhBbbb0';   // Sheet "Feed Slot Map (dari Exboard)" = IMPORTRANGE tab Reguler Class Availability
 const FEED_URL = `https://docs.google.com/spreadsheets/d/${FEED_ID}/edit`;
 const GDRIVE = 'Google Drive';
-const CENTERS = ['KLM','KWC','PML','TMP','BTU','HIB'];
+// Area saya: daftar center mengikuti pilihan di tombol "Area" (bawaan KLM, KWC, PML, BTU, PDP, PLT).
+const CENTERS = DA.centers();
 const DAYS = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
 const DAY_ABBR = ['S','S','R','K','J','S','M'];
 const AGES = ['Baby','Tiny','Little','Kids'];
@@ -531,8 +532,8 @@ function showErr(html){ const b = $('#errBox'); if (!html){ b.hidden = true; b.i
 function renderTabs(){
   const t = $('#tabs');
   const present = data ? CENTERS.filter(c => data.slots.some(s => s.center===c)) : CENTERS;
-  const extra = data ? Array.from(new Set(data.slots.map(s=>s.center))).filter(c => !CENTERS.includes(c)) : [];
-  const list = present.concat(extra);
+  // Area di luar "Area saya" (mis. TMP/HIB) tetap tersimpan di cache, hanya tidak ditampilkan.
+  const list = present;
   if (data && !list.includes(ui.center) && list.length) ui.center = list[0];
   t.innerHTML = list.map(c => {
     const a = data ? agg(data.slots.filter(s => s.center===c)) : null;

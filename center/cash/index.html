@@ -62,9 +62,16 @@ function render(secs){
   if (!A) return R.empty('Tabel cash belum terbaca', 'Bagian "A. Komposisi penerimaan" tidak ditemukan di tab 12 Cash & Piutang.');
   const month = R.monthOf(sec), c = center, scope = c==='ALL' ? 'semua center' : c;
   $('#sub').textContent = `Periode ${month}${c==='ALL' ? '' : ' · ' + c}`;
-  const val = (t, m) => t ? t.val(m, c) : null;
+  // "Semua center" = jumlah area saya, bukan kolom TOTAL sheet (yang masih memuat center tersembunyi).
+  const mname = m => m instanceof RegExp ? m.source : String(m);
+  const isPct = m => /%|rate|porsi/i.test(mname(m));
+  const val = (t, m) => t ? ((c === 'ALL' && !isPct(m)) ? t.sum(m, DA.CENTERS) : t.val(m, c)) : null;
+  const sumRows = (t, res) => res.reduce((a, re) => a + (t.sum(re, DA.CENTERS) || 0), 0);
   const total = val(A, 'TOTAL PENERIMAAN');
-  const bad = val(G, /^% Bermasalah/i), aktif = val(G, /^Masih aktif/i), sisa = val(G, /^Sisa tagihan/i);
+  const bad = c === 'ALL' && G
+    ? (() => { const n = sumRows(G, [/TELAT/i, /WARNING/i, /DEFAULT/i]), d = G.sum(/^Total murid pakai cash bertahap/i, DA.CENTERS); return d ? n / d * 100 : null; })()
+    : val(G, /^% Bermasalah/i);
+  const aktif = val(G, /^Masih aktif/i), sisa = val(G, /^Sisa tagihan/i);
   let html = `<div class="kpis">
     ${R.kpi('Penerimaan bulan ini', R.fmtRp(total), esc(scope))}
     ${R.kpi('Piutang', R.fmtRp(val(B, /^Total piutang/i)), `${R.fmt(val(B, /^Jumlah murid belum lunas/i),0)} murid belum lunas`)}
@@ -98,10 +105,16 @@ function render(secs){
       <p class="note">Angka bagian ini dari tab 12 Cash & Piutang Exboard dan belum memakai aturan selisih di bawah Rp 300.000. Status terbaru dan jatuh tempo bulan ini ada di tab <a href="bertahap/">Cash Bertahap</a>.</p>`;
   }
   if (F){
-    const pa = val(F, /^% AKAD DARI TOTAL AKUISISI/i);
+    // Rasio dihitung ulang dari angka mentah area saya; nilai % bawaan sheet memakai semua center.
+    const pa = c === 'ALL'
+      ? (() => { const n = F.sum(/^Akad cash bertahap/i, DA.CENTERS), d = F.sum(/^Total akuisisi/i, DA.CENTERS); return n != null && d ? n / d * 100 : null; })()
+      : val(F, /^% AKAD DARI TOTAL AKUISISI/i);
+    const paRev = c === 'ALL'
+      ? (() => { const n = F.sum(/^Nilai akad diterima/i, DA.CENTERS); return n != null && total ? n / total * 100 : null; })()
+      : val(F, /^% Akad dari penerimaan/i);
     html += `<div class="sec-head"><h2>Porsi cash bertahap bulan ini</h2></div><div class="kpis">
       ${R.kpi('Akad dari akuisisi', R.fmtPct(pa), `${R.fmt(val(F, /^Akad cash bertahap/i),0)} dari ${R.fmt(val(F, /^Total akuisisi/i),0)} murid baru`, pa==null ? '' : pa > 30 ? 'r' : 'g')}
-      ${R.kpi('Akad dari penerimaan', R.fmtPct(val(F, /^% Akad dari penerimaan/i)), `nilai akad ${R.fmtRp(val(F, /^Nilai akad diterima/i))}`)}
+      ${R.kpi('Akad dari penerimaan', R.fmtPct(paRev), `nilai akad ${R.fmtRp(val(F, /^Nilai akad diterima/i))}`)}
     </div><p class="note">Porsi akad tinggi = revenue diakui sekarang, kasnya masuk belakangan. Merah bila lebih dari 30%.</p>`;
   }
   if (D){
@@ -114,9 +127,17 @@ function render(secs){
   }
   if (c==='ALL'){
     const cols = DA.CENTERS.concat(['ALL']);
+    const pick = (t, m, x) => t ? (x === 'ALL' ? t.sum(m, DA.CENTERS) : t.val(m, x)) : null;
+    const badPct = x => {
+      if (!G) return null;
+      if (x !== 'ALL') return G.val(/^% Bermasalah/i, x);
+      const n = ['TELAT','WARNING','DEFAULT'].reduce((a, k) => a + (G.sum(new RegExp(k, 'i'), DA.CENTERS) || 0), 0);
+      const d = G.sum(/^Total murid pakai cash bertahap/i, DA.CENTERS);
+      return d ? n / d * 100 : null;
+    };
     html += `<div class="sec-head"><h2>Per center</h2></div>` + R.tbl(['Center','Penerimaan','Piutang','Murid belum lunas','CB bermasalah'],
-      cols.map(x => ({cls: x==='ALL' ? 'tot' : '', cells:[x==='ALL' ? 'TOTAL' : x, R.fmtRp(A.val('TOTAL PENERIMAAN', x)), R.fmtRp(B && B.val(/^Total piutang/i, x)),
-        R.fmt(B && B.val(/^Jumlah murid belum lunas/i, x),0), R.fmtPct(G && G.val(/^% Bermasalah/i, x))]})));
+      cols.map(x => ({cls: x==='ALL' ? 'tot' : '', cells:[x==='ALL' ? 'TOTAL' : x, R.fmtRp(pick(A, 'TOTAL PENERIMAAN', x)), R.fmtRp(pick(B, /^Total piutang/i, x)),
+        R.fmt(pick(B, /^Jumlah murid belum lunas/i, x),0), R.fmtPct(badPct(x))]})));
   }
   return html;
 }

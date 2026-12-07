@@ -62,10 +62,18 @@ function render(secs){
   if (!A) return R.empty('Tabel utilisasi belum terbaca', 'Bagian "A. Ringkasan kapasitas kelas reguler" tidak ditemukan di tab 08 Class Utilization.');
   const month = R.monthOf(sec), c = center;
   $('#sub').textContent = `Kelas · ${month}${c==='ALL' ? '' : ' · ' + c}`;
-  const val = (t, m, x) => t ? t.val(m, x || c) : null;
+  // "Semua center" = jumlah area saya. Angka % tanpa pembilang ditimbang kapasitas kursi center.
+  const mname = m => m instanceof RegExp ? m.source : String(m);
+  const isPct = m => /%|rate|utilization|utilisasi|porsi/i.test(mname(m));
+  const val = (t, m, x) => t ? (((x || c) === 'ALL' && !isPct(m)) ? t.sum(m, DA.CENTERS) : t.val(m, x || c)) : null;
+  const weights = new Map();
+  { const r = A.row(/^Total kapasitas kursi/i); DA.CENTERS.forEach(k => weights.set(k, r ? R.num(A.get(r, k)) : null)); }
+  const pctArea = (t, m) => t ? (c === 'ALL' ? t.wavg(m, DA.CENTERS, weights) : t.val(m, c)) : null;
   const target = val(B, /^Target Utilization/i) || 90;
   const tone = v => v==null ? '' : v >= target ? 'g' : v < 30 ? 'r' : 'y';
-  const util = val(A, /^UTILIZATION/i), used = val(A, /^Kursi terpakai/i), cap = val(A, /^Total kapasitas kursi/i);
+  const used = val(A, /^Kursi terpakai/i), cap = val(A, /^Total kapasitas kursi/i);
+  let util = val(A, /^UTILIZATION/i);
+  if (c === 'ALL' && used != null && cap) util = used / cap * 100;
   const k1000 = v => v==null ? null : v * 1000;   // potensi revenue di Exboard dalam ribuan rupiah
   let html = `<div class="kpis">
     ${R.kpi('Utilisasi kelas reguler', R.fmtPct(util), `target ${R.fmtPct(target,0)}`, tone(util))}
@@ -74,8 +82,8 @@ function render(secs){
     ${R.kpi('Potensi revenue', R.fmtRp(k1000(val(B, /^Potensi revenue ke target/i))), 'bila utilisasi capai target')}
   </div>`;
   html += `<div class="grid2" style="margin-top:12px">
-    ${C ? `<div class="card"><h3>Per age group</h3>${R.bars(AGES.map(a => { const v = val(C, a); return {label: a, value: v, tone: tone(v), text: R.fmtPct(v)}; }), {max: 100, mark: target})}</div>` : ''}
-    ${D ? `<div class="card"><h3>Per hari</h3>${R.bars(DAYS.map(d => { const v = val(D, d); return {label: d, value: v, tone: tone(v), text: R.fmtPct(v)}; }), {max: 100, mark: target})}</div>` : ''}
+    ${C ? `<div class="card"><h3>Per age group</h3>${R.bars(AGES.map(a => { const v = pctArea(C, a); return {label: a, value: v, tone: tone(v), text: R.fmtPct(v)}; }), {max: 100, mark: target})}</div>` : ''}
+    ${D ? `<div class="card"><h3>Per hari</h3>${R.bars(DAYS.map(d => { const v = pctArea(D, d); return {label: d, value: v, tone: tone(v), text: R.fmtPct(v)}; }), {max: 100, mark: target})}</div>` : ''}
   </div><p class="note">Garis tipis = target utilisasi ${R.fmtPct(target,0)}. Hijau ≥ target, merah di bawah 30%.</p>`;
   html += `<div class="sec-head"><h2>Slot</h2></div><div class="kpis">
     ${R.kpi('Slot kelas', R.fmt(val(A, /^Jumlah slot kelas/i),0), `${R.fmt(val(A, /^Slot AVAILABLE/i),0)} masih available`)}
@@ -86,16 +94,21 @@ function render(secs){
   if (E){
     const f = [['Kapasitas trial', /^Kapasitas trial/i], ['Booking', /^# Booking/i], ['Confirmed', /^# Confirmed/i], ['Show up', /^# Show Up/i], ['Paid', /^# Total Paid/i]]
       .map(([label, re]) => ({label, value: val(E, re)}));
+    // Rasio trial dihitung ulang dari angka mentah area saya.
+    const eCap = val(E, /^Kapasitas trial/i), eBook = val(E, /^# Booking/i), eShow = val(E, /^# Show Up/i), ePaid = val(E, /^# Total Paid/i);
+    const eFill = c === 'ALL' ? (eCap ? eBook / eCap * 100 : null) : val(E, /^Booking Fill Rate/i);
+    const eShowR = c === 'ALL' ? (eBook ? eShow / eBook * 100 : null) : val(E, /^Show Up Rate/i);
+    const ePaidR = c === 'ALL' ? (eShow ? ePaid / eShow * 100 : null) : val(E, /^Trial/i);
     html += `<div class="sec-head"><h2>Kelas trial · ${esc(month)}</h2></div><div class="kpis">
-      ${R.kpi('Booking fill rate', R.fmtPct(val(E, /^Booking Fill Rate/i)), 'booking ÷ kapasitas')}
-      ${R.kpi('Show up rate', R.fmtPct(val(E, /^Show Up Rate/i)), 'show up ÷ booking')}
-      ${R.kpi('Trial → paid', R.fmtPct(val(E, /^Trial → Paid/i)), 'paid ÷ show up')}
+      ${R.kpi('Booking fill rate', R.fmtPct(eFill), 'booking ÷ kapasitas')}
+      ${R.kpi('Show up rate', R.fmtPct(eShowR), 'show up ÷ booking')}
+      ${R.kpi('Trial → paid', R.fmtPct(ePaidR), 'paid ÷ show up')}
       ${R.kpi('Kursi trial terbuang', R.fmt(val(E, /^Kursi trial terbuang/i),0), `${R.fmt(val(E, /^Jumlah sesi trial/i),0)} sesi trial`)}
     </div><div class="card" style="margin-top:12px">${R.bars(f.map((x, i) => ({...x, tone: i===4 ? 'g' : '', text: R.fmt(x.value,0)})), {max: f[0].value})}</div>`;
   }
   if (c==='ALL'){
     const cols = DA.CENTERS.concat(['ALL']);
-    const pct = (t, m, x) => { const v = val(t, m, x); return {txt: R.fmtPct(v), tone: tone(v)}; };
+    const pct = (t, m, x) => { const v = x === 'ALL' ? (t ? t.wavg(m, DA.CENTERS, weights) : null) : val(t, m, x); return {txt: R.fmtPct(v), tone: tone(v)}; };
     const row = (x, list) => { const cells = list.map(fn => fn(x)); return {cls: x==='ALL' ? 'tot' : '', cells: [x==='ALL' ? 'TOTAL' : x].concat(cells.map(y => y.txt)), tones: [''].concat(cells.map(y => y.tone))}; };
     html += `<div class="sec-head"><h2>Per center · age group</h2></div>` + R.tbl(['Center','Total'].concat(AGES),
       cols.map(x => row(x, [y => pct(A, /^UTILIZATION/i, y)].concat(AGES.map(a => y => pct(C, a, y))))));
