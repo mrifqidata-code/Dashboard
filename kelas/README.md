@@ -25,6 +25,24 @@ Di tab Reguler Class Availability saat ini blok Lane 2–5 bergeser ke kanan
 
 Begitu kolom di sumber dirapikan, dashboard otomatis menampilkan data lengkap.
 
+## Lane aktif untuk persentase
+
+Semua persentase utilisasi di halaman ini (chip per center, KPI Utilisasi, ringkasan per age group
+dan per coach) hanya menghitung lane aktif berikut:
+
+| Center | Lane aktif |
+|--------|------------|
+| KLM | 1–5 |
+| KWC | 1–6 |
+| PML | 1–7 |
+| TMP | 1–3 |
+| BTU | 1–4 |
+| HIB | 1–5 |
+
+Lane di luar daftar tetap tampil di grid slot map (view tidak berubah), tetapi tidak ikut dihitung
+dalam persentase. Center yang belum punya batasan (PDP/PLT) memakai semua lane. Konfigurasinya ada
+di `ACTIVE_LANES` pada `kelas/index.html`.
+
 ## Coach tersedia (klik slot)
 
 Klik/tap sel slot mana pun untuk membuka daftar coach yang bisa mengajar di jam itu:

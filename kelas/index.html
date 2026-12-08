@@ -308,6 +308,13 @@ const UI_KEY = 'slotMapKelas.ui.v1';
 // Kolom data di tab Reguler Class Availability (B..I), urutan normal:
 const F = {age:0, day:1, time:2, slot:3, cap:4, used:5, avail:6, coach:7};
 const FIELD_LABEL = {cap:'kapasitas', used:'jumlah terisi', avail:'status availability', coach:'coach'};
+// Lane aktif per center untuk hitungan persentase utilisasi. Lane di luar daftar tetap
+// tampil di slot map, tetapi tidak ikut dihitung dalam persentase. Center yang belum
+// punya batasan (mis. PDP/PLT) memakai semua lane.
+const ACTIVE_LANES = {KLM:5, KWC:6, PML:7, TMP:3, BTU:4, HIB:5};
+const isActiveLane = s => { const max = ACTIVE_LANES[s.center]; return max==null || s.lane <= max; };
+const activeOnly = list => list.filter(isActiveLane);
+const ACTIVE_NOTE = Object.keys(ACTIVE_LANES).map(c => `${c} 1–${ACTIVE_LANES[c]}`).join(', ');
 
 /* ================= Util ================= */
 const $ = s => document.querySelector(s);
@@ -536,7 +543,7 @@ function renderTabs(){
   const list = present;
   if (data && !list.includes(ui.center) && list.length) ui.center = list[0];
   t.innerHTML = list.map(c => {
-    const a = data ? agg(data.slots.filter(s => s.center===c)) : null;
+    const a = data ? agg(activeOnly(data.slots.filter(s => s.center===c))) : null;
     return `<button role="tab" type="button" data-c="${esc(c)}" aria-selected="${c===ui.center}">${esc(c)}${a && a.util!=null ? `<span class="tpct">${pct(a.util)}</span>` : ''}</button>`;
   }).join('');
 }
@@ -619,13 +626,13 @@ function summaryHTML(list){
   const ages = Array.from(new Set(list.filter(s => s.age).map(s => s.age)))
     .sort((a,b) => (AGES.indexOf(a)+99*(AGES.indexOf(a)<0)) - (AGES.indexOf(b)+99*(AGES.indexOf(b)<0)) || a.localeCompare(b));
   const ageRows = ages.map(g => {
-    const l = list.filter(s => s.age===g), a = agg(l);
+    const l = list.filter(s => s.age===g), a = agg(activeOnly(l));
     return `<tr><td><span class="age ${esc(g.toLowerCase())}">${esc(g)}</span> <span class="muted">${esc(AGE_RANGE[g]||'')}</span></td><td class="r">${l.length}</td><td class="r">${a.cap ? `${a.used}/${a.cap}` : '—'}</td><td>${ubar(a.util)}</td></tr>`;
   }).join('');
   // Per coach
   const byCoach = new Map();
   list.filter(s => s.coach).forEach(s => { const k = s.coach.toLowerCase(); if (!byCoach.has(k)) byCoach.set(k, {name:s.coach, l:[]}); byCoach.get(k).l.push(s); });
-  const coachRows = Array.from(byCoach.values()).map(c => ({...c, a: agg(c.l)}))
+  const coachRows = Array.from(byCoach.values()).map(c => ({...c, a: agg(activeOnly(c.l))}))
     .sort((x,y) => y.l.length - x.l.length || x.name.localeCompare(y.name))
     .map(c => {
       const days = DAYS.map((d,i) => `<i class="${c.l.some(s => s.day===d) ? 'on' : ''}" title="${d}">${DAY_ABBR[i]}</i>`).join('');
@@ -651,7 +658,7 @@ function render(){
   if (!data){ v.innerHTML = ''; renderFoot(); return; }
   const list = data.slots.filter(s => s.center===ui.center);
   if (!list.length){ v.innerHTML = `<div class="empty-state"><h2>Belum ada slot untuk ${esc(ui.center)}</h2><p>Tab Reguler Class Availability belum berisi baris untuk center ini.</p></div>`; renderFoot(); return; }
-  const a = agg(list);
+  const a = agg(activeOnly(list));   // persentase hanya dari lane aktif
   const classes = list.filter(s => s.age || s.coach || (s.used||0) > 0);
   const full = list.filter(s => ['full','over'].includes(band(s))).length;
   const zero = list.filter(s => band(s)==='zero' && s.age).length;
@@ -680,6 +687,7 @@ function render(){
         <span class="sw" style="background:var(--u3)"></span>Penuh
         <span class="sw" style="background:var(--crit-bg)"></span>Lebih / slot kapasitas 0
         <span class="sw" style="background:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px),var(--surface)"></span>Tutup</span>
+      <span class="grp muted">Utilisasi hanya menghitung lane aktif: ${esc(ACTIVE_NOTE)}. Center lain memakai semua lane.</span>
       <span class="grp muted">Klik slot untuk melihat coach yang tersedia di jam itu</span>
     </div>
     <div style="display:grid;gap:16px;margin-top:16px">${lanes.map(l => laneHTML(l, list.filter(s => s.lane===l))).join('')}</div>
