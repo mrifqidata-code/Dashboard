@@ -32,7 +32,7 @@ dan per coach) hanya menghitung lane aktif berikut:
 
 | Center | Lane aktif |
 |--------|------------|
-| KLM | 1–5 |
+| KLM | 1–4 |
 | KWC | 1–6 |
 | PML | 1–7 |
 | TMP | 1–3 |

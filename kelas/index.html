@@ -311,7 +311,7 @@ const FIELD_LABEL = {cap:'kapasitas', used:'jumlah terisi', avail:'status availa
 // Lane aktif per center untuk hitungan persentase utilisasi. Lane di luar daftar tetap
 // tampil di slot map, tetapi tidak ikut dihitung dalam persentase. Center yang belum
 // punya batasan (mis. PDP/PLT) memakai semua lane.
-const ACTIVE_LANES = {KLM:5, KWC:6, PML:7, TMP:3, BTU:4, HIB:5};
+const ACTIVE_LANES = {KLM:4, KWC:6, PML:7, TMP:3, BTU:4, HIB:5};
 const isActiveLane = s => { const max = ACTIVE_LANES[s.center]; return max==null || s.lane <= max; };
 const activeOnly = list => list.filter(isActiveLane);
 const ACTIVE_NOTE = Object.keys(ACTIVE_LANES).map(c => `${c} 1–${ACTIVE_LANES[c]}`).join(', ');
