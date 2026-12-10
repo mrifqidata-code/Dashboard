@@ -29,6 +29,14 @@ const areas = {
 };
 const centers = () => areas.get();
 const CENTERS = areas.get();
+/* ---------- Roster SA per center (dipakai halaman Student Advisor) ----------
+   Satu sumber nama & center; halaman Weekly dan SUNP memakai daftar ini. */
+const SA_ROSTER = {
+  KLM: ['Siska','Intan','Abdul','Cindy'],
+  KWC: ['Dhika','Kany','Reza','Omah','Keshya','Yoga'],
+  PML: ['Ratna','Laras','Annisfiah','Diana'],
+  BTU: ['Fertika','Putri','Shafa','Ayu']
+};
 const ICON = {
   center: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
   sa: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 11l2 2 3.5-4"/></svg>',
@@ -47,6 +55,8 @@ const NAV = [
       {id:'center-cash-cb', label:'Cash Bertahap', href:'center/cash/bertahap/'}]}]},
   {id:'sa', label:'Student Advisor', short:'SA', subs:[
     {id:'sa', label:'Acquisition', href:'sa/'},
+    {id:'sa-weekly', label:'Weekly', href:'sa/weekly/'},
+    {id:'sa-sunp', label:'SUNP', href:'sa/sunp/'},
     {id:'sa-retention', label:'Retention', href:'sa/retention/'},
     {id:'sa-pip', label:'PIP', href:'sa/pip/'}]},
   {id:'kelas', label:'Kelas', subs:[
@@ -272,6 +282,6 @@ function mountNav(pageId){
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
 }
 
-window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, mountAreaPicker, font,
+window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, mountAreaPicker, font,
   PIN_KEY, privateApi, isPinErr};
 })();

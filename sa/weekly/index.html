@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Weekly per SA</title>
+<meta name="description" content="Matriks show up, CVR dan DP → FP per Student Advisor, per center, per minggu ISO.">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<meta name="theme-color" content="#1B6FB5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B1114" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../../assets/shell.css">
+<link rel="stylesheet" href="../../assets/report.css">
+<style>
+/* Bar kontrol */
+.top .right{flex:none}
+.fbar{position:sticky;top:0;z-index:20;background:var(--page);border-bottom:1px solid var(--border)}
+.fb{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.mseg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:3px;gap:2px;flex:none}
+.mseg button{border:0;background:transparent;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;color:var(--ink-2);white-space:nowrap}
+.mseg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.mseg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.fb .cchips{flex:1 1 300px}
+
+/* Matriks */
+.matrix-wrap{overflow:auto;max-height:72vh;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+table.matrix{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12px}
+.matrix th,.matrix td{padding:6px 7px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.matrix tbody tr:last-child td{border-bottom:0}
+.matrix thead{position:sticky;top:0;z-index:5}
+.matrix thead th{background:var(--surface-2);color:var(--ink-2);border-bottom:1px solid var(--border-2)}
+.matrix th.sa-col,.matrix td.sa-col{text-align:left;position:sticky;left:0;background:var(--surface);min-width:154px;max-width:210px;z-index:3;box-shadow:1px 0 0 var(--border-2);overflow:hidden;text-overflow:ellipsis}
+.matrix thead th.sa-col{background:var(--surface-2);z-index:7;vertical-align:middle}
+.matrix th.mth{text-align:center;font-weight:700;color:var(--ink);font-size:12.5px;border-left:2px solid var(--border-2);padding-top:8px;padding-bottom:8px}
+.matrix th.mth:first-of-type{border-left:0}
+.matrix th.mth.cur{color:var(--accent)}
+.matrix th.wth{text-align:center;font-weight:600;color:var(--ink-2);min-width:58px;padding-top:5px;padding-bottom:6px}
+.matrix th.wth.mstart{border-left:2px solid var(--border-2)}
+.matrix th.wth b{display:block;font-size:11px;line-height:1.15}
+.matrix th.wth span{display:block;font-size:9.5px;line-height:1.2;color:var(--muted);font-weight:500;margin-top:1px}
+.matrix td.mstart{border-left:2px solid var(--border-2)}
+.matrix td.cw{box-shadow:inset 2px 0 0 var(--accent),inset -2px 0 0 var(--accent)}
+.matrix td.g{background:var(--good-bg);color:var(--good-ink);font-weight:700}
+.matrix td.y{background:var(--warn-bg);color:var(--warn-ink);font-weight:700}
+.matrix td.r{background:var(--crit-bg);color:var(--crit-ink);font-weight:700}
+.matrix td.zero{color:var(--muted)}
+.matrix td.null{color:var(--muted)}
+.matrix tr.grp td{background:var(--surface-2);font-weight:700}
+.matrix tr.grp td.sa-col{background:var(--surface-2)}
+.matrix tr.tot td{background:var(--accent-soft);font-weight:800}
+.matrix tr.tot td.sa-col{background:var(--accent-soft)}
+.matrix tr.tot td.g,.matrix tr.tot td.y,.matrix tr.tot td.r{background:var(--accent-soft)}
+.matrix tbody tr:not(.grp):not(.tot):hover td{background:var(--surface-2)}
+.matrix tbody tr:not(.grp):not(.tot):hover td.sa-col{background:var(--surface-2)}
+.matrix .sa-col .nm{display:block;overflow:hidden;text-overflow:ellipsis}
+.matrix .sa-col small{display:block;font-size:10.5px;color:var(--muted);font-weight:500;margin-top:1px}
+.matrix .cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+
+/* Legend */
+.lg{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--border-2)}
+.lg.g{background:var(--good-bg);border-color:var(--good)}
+.lg.y{background:var(--warn-bg);border-color:var(--warn)}
+.lg.r{background:var(--crit-bg);border-color:var(--crit)}
+#legend span{display:inline-flex;align-items:center;gap:6px}
+</style>
+<link rel="stylesheet" href="../../assets/brand.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="logo" aria-hidden="true"><img src="../../assets/sparks-mark.png" alt="" width="34" height="34"></div>
+    <div class="brand">
+      <h1>Weekly per SA</h1>
+      <p>Student Advisor · per center · ISO week</p>
+    </div>
+    <div class="right">
+      <span class="sync" id="status">Memuat…</span>
+      <button class="btn icon" id="pullBtn" type="button" aria-label="Tarik ulang data"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div class="fbar">
+  <div class="wrap fb">
+    <div class="mseg" id="metricSeg" role="group" aria-label="Pilih metrik">
+      <button type="button" data-m="su" aria-pressed="true">Show Up</button>
+      <button type="button" data-m="cvr" aria-pressed="false">CVR SU→Paid</button>
+      <button type="button" data-m="dpfp" aria-pressed="false">DP → FP</button>
+    </div>
+    <div class="cchips" id="cChips" role="group" aria-label="Filter center"></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="notice" id="errBox" hidden></div>
+  <div class="kpis kpis3" id="kpis"></div>
+  <div class="sec-head"><h2 id="matrixTitle">Matriks SA × week</h2><span class="note" id="matrixSub" style="margin:0"></span></div>
+  <div class="matrix-wrap" id="matrixWrap"><div class="skel"></div><div class="skel"></div></div>
+  <div class="legend" id="legend"></div>
+  <div class="foot" id="foot"></div>
+</main>
+
+<script src="../../assets/shell.js"></script>
+<script>
+(function(){
+'use strict';
+const {esc, lsGet, lsSet, fmtTime, parseCSV} = DA;
+const $ = s => document.querySelector(s);
+DA.mountNav('sa-weekly');
+
+/* ================= Konfigurasi ================= */
+const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab Register Trial
+const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
+const MIN_MONTH = '2026-05';                 // awal data Register Trial
+const CACHE_KEY = 'saWeekly.cache.v3';
+const UI_KEY = 'saWeekly.ui.v1';
+const STALE_MS = 10 * 60 * 1000;
+// Roster SA per center — satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
+const ROSTER = DA.SA_ROSTER;
+const ROSTER_IX = new Map();
+Object.entries(ROSTER).forEach(([c, list]) => list.forEach((n, i) => {
+  ROSTER_IX.set(n.toLowerCase(), {name:n, center:c, order:i});
+}));
+const ROSTER_CENTERS = Object.keys(ROSTER);
+// Area picker tetap berlaku: center roster yang tidak masuk "Area saya" tidak ditampilkan.
+const CENTERS = DA.centers().filter(c => ROSTER[c]);
+const METRICS = {
+  su:   {label:'Show Up'},
+  cvr:  {label:'CVR SU→Paid'},
+  dpfp: {label:'DP → FP'}
+};
+// Threshold warna sama dengan halaman Rekap Acquisition
+const TH = {cvr:{g:45, r:35}, dpfp:{g:80, r:70}};
+const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)'};
+const MON3 = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+/* ================= Util ================= */
+const fmt = (v, d=1) => (v==null || isNaN(v)) ? '—' : Number(v).toLocaleString('id-ID',{maximumFractionDigits:d});
+const fmtPct = (v, d=1) => (v==null || isNaN(v)) ? '—' : fmt(v, d) + '%';
+const pad2 = n => String(n).padStart(2,'0');
+const isoOf = d => d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
+const TODAY = isoOf(new Date());
+const CUR_MONTH = TODAY.slice(0,7);
+const CUR_WEEK = isoWeekOf(TODAY);
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d); };
+function isoWeekOf(s){
+  const d = new Date(s + 'T12:00:00');
+  const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay()+6)%7));
+  const thu = new Date(mon); thu.setDate(mon.getDate()+3);
+  const y = thu.getFullYear(), jan4 = new Date(y, 0, 4, 12);
+  const w1 = new Date(jan4); w1.setDate(jan4.getDate() - ((jan4.getDay()+6)%7));
+  return y + '-W' + pad2(Math.round((mon - w1)/6048e5) + 1);
+}
+function mondayOf(week){
+  const [y, w] = week.split('-W').map(Number), jan4 = new Date(y, 0, 4, 12);
+  const mon = new Date(jan4); mon.setDate(jan4.getDate() - ((jan4.getDay()+6)%7) + (w-1)*7);
+  return isoOf(mon);
+}
+const MON_EN3 = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function parseDateAny(s){
+  s = String(s==null ? '' : s).replace(/\s+/g,' ').trim(); if (!s) return null;
+  let m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+  if ((m = /^(\d{1,2})[ \-]([A-Za-z]{3,})\.?[ \-](\d{4})$/.exec(s))){
+    const k = MON_EN3.indexOf(m[2].slice(0,3).toLowerCase());
+    return k >= 0 ? `${m[3]}-${pad2(k+1)}-${pad2(m[1])}` : null;
+  }
+  if ((m = /^([A-Za-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(s))){
+    const k = MON_EN3.indexOf(m[1].slice(0,3).toLowerCase());
+    return k >= 0 ? `${m[3]}-${pad2(k+1)}-${pad2(m[2])}` : null;
+  }
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))){
+    const a = +m[1], b = +m[2];
+    if (b > 12) return `${m[3]}-${pad2(a)}-${pad2(b)}`;
+    return `${m[3]}-${pad2(b)}-${pad2(a)}`;
+  }
+  return null;
+}
+const norm = s => String(s||'').toLowerCase().replace(/\s+/g,' ').replace(/→/g,'>').trim();
+const monthLabel = m => `${MON_PJG[+m.slice(5)-1]} ${m.slice(0,4)}`;
+function weekRangeShort(mon, sun){
+  const a = new Date(mon+'T12:00:00'), b = new Date(sun+'T12:00:00');
+  const f = d => `${d.getDate()} ${MON3[d.getMonth()]}`;
+  return `${f(a)}–${f(b)}`;
+}
+function weekRangeLong(mon, sun){
+  const a = new Date(mon+'T12:00:00'), b = new Date(sun+'T12:00:00');
+  return `${a.getDate()} ${MON_PJG[a.getMonth()]} – ${b.getDate()} ${MON_PJG[b.getMonth()]} ${b.getFullYear()}`;
+}
+
+/* ================= Nama SA ================= */
+// Nama dicocokkan tanpa peduli huruf besar/kecil & spasi di ujung, hanya ke ROSTER.
+const rosterOf = name => ROSTER_IX.get(String(name||'').trim().toLowerCase()) || null;
+
+/* ================= Rencana minggu ================= */
+function weekPlan(){
+  let k = isoWeekOf(MIN_MONTH + '-01');
+  const end = isoWeekOf(TODAY), weeks = [];
+  while (k <= end){
+    const mon = mondayOf(k), sun = addDays(mon, 6);
+    // Bulan = bulan dengan hari terbanyak di week itu (sama dengan bulan hari Kamis,
+    // titik tengah ISO week). Week pertama/terakhir bisa mencakup dua bulan; rentang
+    // tanggal di header week tetap ditampilkan.
+    let month = addDays(mon, 3).slice(0,7);
+    if (month < MIN_MONTH) month = MIN_MONTH;
+    if (month > CUR_MONTH) month = CUR_MONTH;
+    weeks.push({key:k, mon, sun, month});
+    k = isoWeekOf(addDays(mon, 7));
+  }
+  const months = [], by = new Map();
+  weeks.forEach(w => {
+    if (!by.has(w.month)){ by.set(w.month, []); months.push(w.month); }
+    by.get(w.month).push(w);
+  });
+  return {weeks, months, by};
+}
+const PLAN = weekPlan();
+
+/* ================= State ================= */
+let data = null, pulling = false;
+let ui = Object.assign({metric:'su'}, lsGet(UI_KEY) || {});
+if (!METRICS[ui.metric]) ui.metric = 'su';
+
+function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
+function showErr(html){ const b = $('#errBox'); b.innerHTML = html || ''; b.hidden = !html; }
+
+/* ================= Baca Register Trial ================= */
+async function gvizCsv(sheet, tq){
+  const url = `https://docs.google.com/spreadsheets/d/${EX_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&tq=${encodeURIComponent(tq)}`;
+  const res = await fetch(url, {cache:'no-store', credentials:'omit'});
+  if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), {code:'gviz'});
+  return res.text();
+}
+function aggregate(rows){
+  const byName = new Map(), wkCache = new Map();
+  const wkOf = d => { let w = wkCache.get(d); if (!w){ w = isoWeekOf(d); wkCache.set(d, w); } return w; };
+  for (const r of rows){
+    const meta = rosterOf(r[3]);
+    if (!meta) continue;                                     // hanya SA di roster
+    const date = parseDateAny(r[1]);
+    if (!date || date < MIN_MONTH + '-01' || date > TODAY) continue;
+
+    const key = meta.name.toLowerCase();
+    let s = byName.get(key);
+    if (!s){ s = {weeks:new Map()}; byName.set(key, s); }
+
+    const e = norm(r[2]), n = norm(r[4]), o = norm(r[5]), ad = norm(r[6]);
+    const isDp = o === 'regis fee only' || o === 'regist fee only';
+    const isFull = o === 'regis + member fee' || o === 'member fee';
+    const show = n === 'true' && ad !== 'cross poll' && e !== '9-12 yo';
+    const paid = (isDp || isFull) && ad !== 'cross poll';
+    if (!show && !paid) continue;
+
+    const wk = wkOf(date);
+    let c = s.weeks.get(wk);
+    if (!c){ c = {su:0, dp:0, full:0}; s.weeks.set(wk, c); }
+    if (show) c.su++;
+    if (isDp) c.dp++;
+    if (isFull) c.full++;
+  }
+  // Semua nama di roster selalu muncul (walau belum ada data pada rentang ini).
+  const out = [];
+  ROSTER_IX.forEach((meta, key) => {
+    const s = byName.get(key), weeks = {}, total = {su:0, dp:0, full:0};
+    if (s) s.weeks.forEach((c, wk) => {
+      weeks[wk] = {su:c.su, dp:c.dp, full:c.full};
+      total.su += c.su; total.dp += c.dp; total.full += c.full;
+    });
+    out.push({name:meta.name, center:meta.center, order:meta.order, weeks, total});
+  });
+  return out;
+}
+async function fetchWeekly(){
+  const tq = `select A,B,E,J,N,O,AD where B >= date '${MIN_MONTH}-01' and B <= date '${TODAY}'`;
+  const text = await gvizCsv('Register Trial', tq);
+  const rows = parseCSV(text);
+  if (rows.length < 2) throw Object.assign(new Error('empty'), {code:'empty'});
+  return aggregate(rows.slice(1));
+}
+async function load(force){
+  if (pulling) return;
+  pulling = true;
+  $('#pullBtn').disabled = true; $('#pullBtn').classList.add('spin');
+  setStatus('busy', 'Menarik data…');
+  try {
+    const sas = await fetchWeekly();
+    data = {sas, pulledAt:Date.now(), src:'calc'};
+    lsSet(CACHE_KEY, {sas, pulledAt:data.pulledAt, to:TODAY});
+    setStatus('ok', 'Tersinkron · ' + fmtTime(data.pulledAt));
+    showErr('');
+  } catch(err){
+    setStatus('err', data ? 'Data ' + fmtTime(data.pulledAt) : 'Gagal menarik');
+    showErr(`<b>Data weekly belum bisa dihitung.</b> Tab <b>Register Trial</b> di Exboard belum bisa dibaca. ` +
+      `Buka <a href="${EX_URL}" target="_blank" rel="noopener">Exboard</a> dan pastikan sheet-nya bisa diakses publik, lalu klik tarik ulang.` +
+      (data ? ` Menampilkan data terakhir (${esc(fmtTime(data.pulledAt))}).` : ''));
+  } finally {
+    pulling = false;
+    $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
+    render();
+  }
+}
+
+/* ================= Nilai & warna ================= */
+const paidOf = c => c ? (c.dp||0) + (c.full||0) : 0;
+function metricVal(c, m){
+  if (!c) return null;
+  const paid = paidOf(c);
+  if (m === 'su') return c.su;
+  if (m === 'cvr') return c.su > 0 ? paid / c.su * 100 : null;
+  return paid > 0 ? c.full / paid * 100 : null;
+}
+function toneOf(m, v){
+  if (v == null || m === 'su') return '';
+  const t = TH[m];
+  return v >= t.g ? 'g' : v < t.r ? 'r' : 'y';
+}
+function aggWeek(list, wk){
+  const t = {su:0, dp:0, full:0};
+  list.forEach(s => { const c = s.weeks[wk]; if (c){ t.su += c.su; t.dp += c.dp; t.full += c.full; } });
+  return t;
+}
+function aggAll(list){
+  const t = {su:0, dp:0, full:0};
+  list.forEach(s => { t.su += s.total.su; t.dp += s.total.dp; t.full += s.total.full; });
+  return t;
+}
+
+/* ================= Render ================= */
+function render(){
+  const present = data ? CENTERS.filter(c => data.sas.some(s => s.center === c)) : CENTERS;
+  ui.center = DA.centerChips($('#cChips'), present, c => { ui.center = c; render(); });
+  $('#metricSeg').querySelectorAll('button[data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === ui.metric)));
+
+  const scope = data ? data.sas.filter(s => CENTERS.includes(s.center) && (ui.center === 'ALL' || s.center === ui.center)) : [];
+  const total = aggAll(scope);
+  const paid = paidOf(total), cvr = total.su > 0 ? paid / total.su * 100 : null, dpfp = paid > 0 ? total.full / paid * 100 : null;
+  const scopeLabel = ui.center === 'ALL' ? 'Semua area' : ui.center;
+  $('#kpis').innerHTML = `
+    <div class="kpi"><div class="k-label">Show up · ${esc(scopeLabel)}</div><div class="k-val">${fmt(total.su,0)}</div><div class="k-foot">${scope.length} SA · ${monthLabel(MIN_MONTH)}–${monthLabel(CUR_MONTH)}</div></div>
+    <div class="kpi"><div class="k-label">CVR SU→Paid</div><div class="k-val ${toneOf('cvr',cvr)}">${fmtPct(cvr)}</div><div class="k-foot">${fmt(paid,0)} paid / ${fmt(total.su,0)} show up</div></div>
+    <div class="kpi"><div class="k-label">DP → FP</div><div class="k-val ${toneOf('dpfp',dpfp)}">${fmtPct(dpfp)}</div><div class="k-foot">${fmt(total.full,0)} full / ${fmt(paid,0)} paid</div></div>`;
+  $('#matrixTitle').textContent = `Matriks SA × week · ${ui.center === 'ALL' ? 'semua area' : ui.center}`;
+  $('#matrixSub').textContent = `${METRICS[ui.metric].label} · ${PLAN.weeks.length} week`;
+
+  if (!data){
+    $('#matrixWrap').innerHTML = pulling ? '' : `<div class="empty-state"><h2>Belum ada data</h2><p>Data weekly belum pernah berhasil ditarik di perangkat ini. Klik tarik ulang untuk memuat.</p></div>`;
+    renderLegend();
+    renderFoot(0);
+    return;
+  }
+  if (!scope.length){
+    $('#matrixWrap').innerHTML = `<div class="empty-state"><h2>Belum ada SA di ${esc(ui.center)}</h2><p>Tidak ada show up atau paid pada rentang ini.</p></div>`;
+    renderLegend();
+    renderFoot(0);
+    return;
+  }
+
+  const groups = CENTERS
+    .filter(c => scope.some(s => s.center === c))
+    .map(c => ({center:c, sas:scope.filter(s => s.center === c)}));
+  groups.forEach(g => g.sas.sort((a, b) => (b.total.su - a.total.su) || (a.order - b.order) || a.name.localeCompare(b.name)));
+
+  const weeks = PLAN.weeks;
+  const cell = (c, extra, i) => {
+    const v = metricVal(c, ui.metric);
+    const txt = v == null ? '–' : ui.metric === 'su' ? fmt(v, 0) : fmtPct(v, 1);
+    const cls = [
+      extra,
+      toneOf(ui.metric, v),
+      i === 0 || weeks[i-1].month !== weeks[i].month ? 'mstart' : '',
+      weeks[i].key === CUR_WEEK ? 'cw' : '',
+      v === 0 && ui.metric === 'su' ? 'zero' : '',
+      v == null ? 'null' : ''
+    ].filter(Boolean).join(' ');
+    return `<td class="${cls}">${txt}</td>`;
+  };
+  const weekRow = (getCell, extra) => weeks.map((w, i) => cell(getCell(w), extra, i)).join('');
+
+  const h = [];
+  h.push('<table class="matrix"><thead><tr class="mhead"><th class="sa-col" rowspan="2">SA</th>');
+  PLAN.months.forEach(m => {
+    h.push(`<th class="mth${m === CUR_MONTH ? ' cur' : ''}" colspan="${PLAN.by.get(m).length}">${monthLabel(m)}</th>`);
+  });
+  h.push('</tr><tr class="whead">');
+  weeks.forEach((w, i) => {
+    const first = i === 0 || weeks[i-1].month !== w.month;
+    h.push(`<th class="wth${first ? ' mstart' : ''}${w.key === CUR_WEEK ? ' cw' : ''}" title="${esc(weekRangeLong(w.mon, w.sun))}"><b>W${w.key.slice(6)}</b><span>${esc(weekRangeShort(w.mon, w.sun))}</span></th>`);
+  });
+  h.push('</tr></thead><tbody>');
+
+  h.push(`<tr class="tot"><td class="sa-col"><span class="nm">TOTAL ${ui.center === 'ALL' ? 'AREA' : esc(ui.center)}</span><small>${scope.length} SA</small></td>`);
+  h.push(weekRow(w => aggWeek(scope, w.key), 'tot'));
+  h.push('</tr>');
+
+  groups.forEach(g => {
+    h.push(`<tr class="grp"><td class="sa-col"><span class="cdot" style="background:${CCOLOR[g.center] || 'var(--accent)'}"></span>${esc(g.center)}<small>${g.sas.length} SA</small></td>`);
+    h.push(weekRow(w => aggWeek(g.sas, w.key), 'grp'));
+    h.push('</tr>');
+    g.sas.forEach(s => {
+      const meta = ui.metric === 'su'
+        ? `${fmt(s.total.su,0)} SU`
+        : `${fmt(s.total.su,0)} SU · ${fmtPct(metricVal(s.total, ui.metric))}`;
+      h.push(`<tr><td class="sa-col"><span class="nm">${esc(s.name)}</span><small>${meta}</small></td>`);
+      h.push(weekRow(w => s.weeks[w.key] || null, ''));
+      h.push('</tr>');
+    });
+  });
+  h.push('</tbody></table>');
+  $('#matrixWrap').innerHTML = h.join('');
+  renderLegend();
+  renderFoot(scope.length);
+}
+
+function renderLegend(){
+  const metric = ui.metric;
+  const el = $('#legend');
+  if (metric === 'su'){
+    el.innerHTML = `<span>Angka = jumlah show up per week.</span>
+      <span class="muted">Show up mengikuti 02B: Cross Poll dan 9–12 Yo tidak dihitung.</span>
+      <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
+    return;
+  }
+  const isCvr = metric === 'cvr';
+  el.innerHTML = `<span><i class="lg g"></i>${isCvr ? 'CVR ≥ 45%' : 'DP → FP ≥ 80%'}</span>
+    <span><i class="lg y"></i>di antara</span>
+    <span><i class="lg r"></i>${isCvr ? 'CVR < 35%' : 'DP → FP < 70%'}</span>
+    <span class="muted">${isCvr ? 'CVR = total paid ÷ show up' : 'DP → FP = paid full ÷ total paid'}</span>
+    <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
+}
+function renderFoot(n){
+  const parts = [];
+  if (data) parts.push(`<span>${n} SA ditampilkan · ${monthLabel(MIN_MONTH)}–${monthLabel(CUR_MONTH)} · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
+  parts.push(`<span>Sumber: tab <b>Register Trial</b> di Exboard (SA, show up, tipe paid fee). Nama & center mengikuti roster tetap di halaman ini; baris tanpa nama SA roster tidak dihitung. Angka dihitung ulang setiap kali halaman ditarik.</span>`);
+  $('#foot').innerHTML = parts.join('');
+}
+
+/* ================= Event ================= */
+$('#metricSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-m]'); if (!b) return;
+  ui.metric = b.dataset.m; lsSet(UI_KEY, ui); render();
+});
+$('#pullBtn').addEventListener('click', () => load(true));
+
+/* ================= Mulai ================= */
+const cached = lsGet(CACHE_KEY);
+if (cached && Array.isArray(cached.sas)){
+  data = {sas:cached.sas, pulledAt:cached.pulledAt, src:'cache'};
+  setStatus('ok', 'Data ' + fmtTime(cached.pulledAt));
+}
+render();
+if (!cached || cached.to !== TODAY || Date.now() - (cached.pulledAt || 0) > STALE_MS) load(false);
+})();
+</script>
+</body>
+</html>
