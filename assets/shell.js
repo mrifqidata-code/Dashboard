@@ -4,8 +4,8 @@
 'use strict';
 const ROOT = new URL('../', document.currentScript.src).href;
 /* ---------- Area saya: daftar center yang dipakai di semua halaman ----------
-   Bawaan = area yang dipakai saat ini. TMP & HIB masih ada di feed tetapi tidak dipakai;
-   tetap tersedia di pemilih Area supaya data lama tidak hilang. */
+   Bawaan = area yang dipakai saat ini. TMP & HIB ada di feed dan roster, tetapi baru
+   ikut tampil bila dicentang di pemilih Area (Area 8). */
 const AREA_KEY = 'dashboardApp.areas';
 const AREA_DEFAULT = ['KLM','KWC','PML','BTU','PDP','PLT'];
 const AREA_EXTRA = ['TMP','HIB'];
@@ -35,7 +35,10 @@ const SA_ROSTER = {
   KLM: ['Siska','Intan','Abdul','Cindy'],
   KWC: ['Dhika','Kany','Reza','Omah','Keshya','Yoga'],
   PML: ['Ratna','Laras','Annisfiah','Diana'],
-  BTU: ['Fertika','Putri','Shafa','Ayu']
+  BTU: ['Fertika','Putri','Shafa','Ayu'],
+  // HIB & TMP hanya aktif bila dicentang di pemilih Area (Area 8).
+  HIB: ['Agung','Mayda','Vina','Gema'],
+  TMP: ['Ety','Fany','Sari','Algi']
 };
 const ICON = {
   center: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
