@@ -47,6 +47,13 @@ table.matrix{border-collapse:separate;border-spacing:0;width:max-content;min-wid
 .matrix th.wth span{display:block;font-size:9.5px;line-height:1.2;color:var(--muted);font-weight:500;margin-top:1px}
 .matrix td.mstart{border-left:2px solid var(--border-2)}
 .matrix td.cw{box-shadow:inset 2px 0 0 var(--accent),inset -2px 0 0 var(--accent)}
+/* Subtotal bulan + total periode (sticky kanan) */
+.matrix th.msum{background:var(--surface-2);color:var(--ink);border-left:2px solid var(--border-2);font-weight:700;min-width:62px;font-size:10.5px;letter-spacing:.02em}
+.matrix td.msum{border-left:2px solid var(--border-2);font-weight:700}
+.matrix th.scol,.matrix td.scol{position:sticky;right:0;background:var(--surface);border-left:2px solid var(--border-2);font-weight:800;z-index:3}
+.matrix thead th.scol{background:var(--surface-2);z-index:8;vertical-align:middle;text-align:center}
+.matrix th.scol b{display:block;font-size:11px;line-height:1.15}
+.matrix th.scol span{display:block;font-size:9.5px;line-height:1.2;color:var(--muted);font-weight:500;margin-top:1px}
 .matrix td.g{background:var(--good-bg);color:var(--good-ink);font-weight:700}
 .matrix td.y{background:var(--warn-bg);color:var(--warn-ink);font-weight:700}
 .matrix td.r{background:var(--crit-bg);color:var(--crit-ink);font-weight:700}
@@ -54,8 +61,10 @@ table.matrix{border-collapse:separate;border-spacing:0;width:max-content;min-wid
 .matrix td.null{color:var(--muted)}
 .matrix tr.grp td{background:var(--surface-2);font-weight:700}
 .matrix tr.grp td.sa-col{background:var(--surface-2)}
+.matrix tr.grp td.scol,.matrix tr.grp td.msum{background:var(--surface-2)}
 .matrix tr.tot td{background:var(--accent-soft);font-weight:800}
 .matrix tr.tot td.sa-col{background:var(--accent-soft)}
+.matrix tr.tot td.scol,.matrix tr.tot td.msum{background:var(--accent-soft)}
 .matrix tr.tot td.g,.matrix tr.tot td.y,.matrix tr.tot td.r{background:var(--accent-soft)}
 .matrix tbody tr:not(.grp):not(.tot):hover td{background:var(--surface-2)}
 .matrix tbody tr:not(.grp):not(.tot):hover td.sa-col{background:var(--surface-2)}
@@ -386,48 +395,71 @@ function render(){
   groups.forEach(g => g.sas.sort((a, b) => (b.total.su - a.total.su) || (a.order - b.order) || a.name.localeCompare(b.name)));
 
   const weeks = PLAN.weeks;
-  const cell = (c, extra, i) => {
-    const pos = [
-      extra,
-      i === 0 || weeks[i-1].month !== weeks[i].month ? 'mstart' : '',
-      weeks[i].key === CUR_WEEK ? 'cw' : ''
-    ].filter(Boolean).join(' ');
+  // Akumulasi bulan: semua week dalam bulan itu. Null bila tidak ada baris sama sekali.
+  const sumMonth = (sas, m) => {
+    let any = false;
+    const t = {su:0, dp:0, full:0};
+    PLAN.by.get(m).forEach(w => sas.forEach(s => {
+      const c = s.weeks[w.key];
+      if (c){ any = true; t.su += c.su; t.dp += c.dp; t.full += c.full; }
+    }));
+    return any ? t : null;
+  };
+  // Isi satu sel menurut metrik aktif (tanpa class posisi).
+  const val = c => {
     if (ui.metric === 'band'){
       const b = bandsOf(c), v = b ? b.band : null;
       const title = b && v ? `CVR SU→Paid ${fmtPct(b.cvr)} · ${b.band} (${fmt(b.paid,0)} paid / ${fmt(b.su,0)} show up)` : '';
-      return `<td class="${pos}${v ? '' : ' null'}"${title ? ` title="${esc(title)}"` : ''}>${v ? `<span class="bd ${v.toLowerCase()}">${v}</span>` : '–'}</td>`;
+      return {html: v ? `<span class="bd ${v.toLowerCase()}">${v}</span>` : '–', cls: v ? '' : 'null', title};
     }
     const v = metricVal(c, ui.metric);
     const txt = v == null ? '–' : ui.metric === 'su' ? fmt(v, 0) : fmtPct(v, 1);
     const cls = [
-      pos,
       toneOf(ui.metric, v),
       v === 0 && ui.metric === 'su' ? 'zero' : '',
       v == null ? 'null' : ''
     ].filter(Boolean).join(' ');
-    return `<td class="${cls}">${txt}</td>`;
+    return {html: txt, cls, title: ''};
   };
-  const weekRow = (getCell, extra) => weeks.map((w, i) => cell(getCell(w), extra, i)).join('');
+  const td = (c, extra) => {
+    const v = val(c);
+    return `<td class="${[extra, v.cls].filter(Boolean).join(' ')}"${v.title ? ` title="${esc(v.title)}"` : ''}>${v.html}</td>`;
+  };
+  const weekRow = (getCell, extra) => weeks.map((w, i) => td(getCell(w.key), [
+    extra,
+    i === 0 || weeks[i-1].month !== weeks[i].month ? 'mstart' : '',
+    w.key === CUR_WEEK ? 'cw' : ''
+  ].filter(Boolean).join(' '))).join('');
+  const monthRow = (sas, extra) => PLAN.months.map(m => td(sumMonth(sas, m), [extra, 'msum'].filter(Boolean).join(' '))).join('');
+  const totalCell = (c, extra) => td(c, [extra, 'scol'].filter(Boolean).join(' '));
 
   const h = [];
   h.push('<table class="matrix"><thead><tr class="mhead"><th class="sa-col" rowspan="2">SA</th>');
   PLAN.months.forEach(m => {
-    h.push(`<th class="mth${m === CUR_MONTH ? ' cur' : ''}" colspan="${PLAN.by.get(m).length}">${monthLabel(m)}</th>`);
+    h.push(`<th class="mth${m === CUR_MONTH ? ' cur' : ''}" colspan="${PLAN.by.get(m).length + 1}">${monthLabel(m)}</th>`);
   });
+  h.push(`<th class="scol" rowspan="2"><b>TOTAL</b><span>${MON3[+MIN_MONTH.slice(5)-1]}–${MON3[+CUR_MONTH.slice(5)-1]}</span></th>`);
   h.push('</tr><tr class="whead">');
-  weeks.forEach((w, i) => {
-    const first = i === 0 || weeks[i-1].month !== w.month;
-    h.push(`<th class="wth${first ? ' mstart' : ''}${w.key === CUR_WEEK ? ' cw' : ''}" title="${esc(weekRangeLong(w.mon, w.sun))}"><b>W${w.key.slice(6)}</b><span>${esc(weekRangeShort(w.mon, w.sun))}</span></th>`);
+  PLAN.months.forEach(m => {
+    PLAN.by.get(m).forEach((w, j) => {
+      h.push(`<th class="wth${j === 0 ? ' mstart' : ''}${w.key === CUR_WEEK ? ' cw' : ''}" title="${esc(weekRangeLong(w.mon, w.sun))}"><b>W${w.key.slice(6)}</b><span>${esc(weekRangeShort(w.mon, w.sun))}</span></th>`);
+    });
+    h.push(`<th class="wth msum" title="Akumulasi ${esc(monthLabel(m))}">Total</th>`);
   });
   h.push('</tr></thead><tbody>');
 
   h.push(`<tr class="tot"><td class="sa-col"><span class="nm">TOTAL ${ui.center === 'ALL' ? 'AREA' : esc(ui.center)}</span><small>${scope.length} SA</small></td>`);
-  h.push(weekRow(w => aggWeek(scope, w.key), 'tot'));
+  h.push(weekRow(w => aggWeek(scope, w), 'tot'));
+  h.push(monthRow(scope, 'tot'));
+  h.push(totalCell(aggAll(scope), 'tot'));
   h.push('</tr>');
 
   groups.forEach(g => {
+    const gTotal = aggAll(g.sas);
     h.push(`<tr class="grp"><td class="sa-col"><span class="cdot" style="background:${CCOLOR[g.center] || 'var(--accent)'}"></span>${esc(g.center)}<small>${g.sas.length} SA</small></td>`);
-    h.push(weekRow(w => aggWeek(g.sas, w.key), 'grp'));
+    h.push(weekRow(w => aggWeek(g.sas, w), 'grp'));
+    h.push(monthRow(g.sas, 'grp'));
+    h.push(totalCell(gTotal, 'grp'));
     h.push('</tr>');
     g.sas.forEach(s => {
       let meta, metaTitle = '';
@@ -438,7 +470,9 @@ function render(){
         if (b.band) metaTitle = `Band ${b.band} · CVR SU→Paid ${fmtPct(b.cvr)} (${fmt(b.paid,0)} paid / ${fmt(b.su,0)} show up)`;
       } else meta = `${fmt(s.total.su,0)} SU · ${fmtPct(metricVal(s.total, ui.metric))}`;
       h.push(`<tr><td class="sa-col"><span class="nm">${esc(s.name)}</span><small${metaTitle ? ` title="${esc(metaTitle)}"` : ''}>${meta}</small></td>`);
-      h.push(weekRow(w => s.weeks[w.key] || null, ''));
+      h.push(weekRow(w => s.weeks[w] || null, ''));
+      h.push(monthRow([s], ''));
+      h.push(totalCell((s.total.su || s.total.dp || s.total.full) ? s.total : null, ''));
       h.push('</tr>');
     });
   });
@@ -453,6 +487,7 @@ function renderLegend(){
   const el = $('#legend');
   if (metric === 'su'){
     el.innerHTML = `<span>Angka = jumlah show up per week.</span>
+      <span class="muted">Kolom <b>Total</b> di akhir tiap bulan = akumulasi bulan itu; kolom <b>TOTAL</b> kanan = akumulasi seluruh periode.</span>
       <span class="muted">Show up mengikuti 02B: Cross Poll dan 9–12 Yo tidak dihitung.</span>
       <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
     return;
@@ -462,7 +497,7 @@ function renderLegend(){
     el.innerHTML = `<span><i class="lg g"></i>P1 · CVR ≥ 45%</span>
       <span><i class="lg y"></i>P2 · CVR 40–44,9%</span>
       <span><i class="lg r"></i>P3 · CVR < 40%</span>
-      <span class="muted">P-Band = band dari CVR SU→Paid (total paid ÷ show up) per week, ambang sama dengan Settings Exboard.</span>
+      <span class="muted">P-Band = band dari CVR SU→Paid (total paid ÷ show up), ambang sama dengan Settings Exboard. Kolom <b>Total</b> bulan & <b>TOTAL</b> = band dari CVR akumulasi, bukan rata-rata band mingguan.</span>
       <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
     return;
   }
@@ -470,6 +505,7 @@ function renderLegend(){
     <span><i class="lg y"></i>di antara</span>
     <span><i class="lg r"></i>${isCvr ? 'CVR < 35%' : 'DP → FP < 70%'}</span>
     <span class="muted">${isCvr ? 'CVR = total paid ÷ show up' : 'DP → FP = paid full ÷ total paid'}</span>
+    <span class="muted">Kolom <b>Total</b> bulan & <b>TOTAL</b> dihitung dari total agregat (bukan rata-rata persentase mingguan).</span>
     <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
 }
 function renderFoot(n){
