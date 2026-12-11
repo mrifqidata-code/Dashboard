@@ -63,8 +63,10 @@ Kalau dibuka lewat claude.ai (artifact), Slot Map (`kelas/`) tetap membaca lewat
   ‹ › dan tombol Hari ini/Terbaru. Bulan Reporting Month di Exboard memakai angka feed 02B apa adanya;
   periode lain dihitung langsung dari tab mentah Exboard lewat query gviz publik dengan rumus yang sama
   (Register Trial untuk funnel & age group, Student Database Status=Full untuk FP SD, Revenue Record untuk
-  revenue). Sel Tanggal Full Payment berformat teks dibaca toleran, dan sel Show Up berisi teks "TRUE"
-  tidak terbaca via query, jadi show up periode lain bisa 1–3 baris lebih rendah dari Sheets.
+  revenue). Sel Tanggal Full Payment berformat teks dibaca toleran.
+- Aturan 02B yang mengecualikan **Cross Poll** dan **9–12 Yo** tidak dipakai lagi: semua show up (`N = true`)
+  dan semua paid (DP/Full) dihitung di halaman SA, Weekly, dan SUNP. Halaman center (Acquisition, SUNP)
+  membaca feed rekap dari Exboard, jadi angkanya mengikuti rumus feed di sheet tersebut.
 - Warna di halaman SA: CVR / CVR Baby Tiny / Full Pay Rate hijau bila ≥ rata-rata area, merah bila 30% di bawahnya.
 - CVR Baby Tiny = (paid Baby + paid Tiny) / (show up Baby + show up Tiny), dari bagian B tab 02B
   (paid per segmen = show up × CVR segmen). Kolom BT di sheet tidak dipakai karena pembaginya berbeda.

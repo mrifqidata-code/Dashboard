@@ -254,7 +254,7 @@ const SEG_MIN_SU = 3;   // segmen dianggap "juara" hanya bila show up-nya cukup
 // lewat query gviz publik (tanpa auth): Register Trial, Student Database, dan Revenue Record.
 const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';
 const PERIOD_KEY = 'saLite.period.v1';
-const PCAL_KEY = 'saLite.pcal.v1';  // cache hasil hitung periode terakhir
+const PCAL_KEY = 'saLite.pcal.v2';  // cache hasil hitung periode terakhir
 const MIN_MONTH = '2026-05';        // awal data Register Trial
 const MON = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -570,9 +570,9 @@ function renderFoot(){
   const parts = [];
   if (data) parts.push(`<span>${data.sas.filter(s => CENTERS.includes(s.center)).length} SA · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
   if (data && data.src === 'calc'){
-    parts.push(`<span>Sumber: dihitung langsung dari tab <b>Register Trial</b> (funnel & age group), <b>Student Database</b> (FP SD), dan <b>Revenue Record</b> (revenue) di Exboard untuk ${esc(data.period)}. Rumus sama dengan tab 02B Acquisition SA; sel Tanggal Full Payment berformat teks dibaca toleran, dan sel Show Up berisi teks "TRUE" tidak terbaca via query (show up bisa 1–3 baris lebih rendah).</span>`);
+    parts.push(`<span>Sumber: dihitung langsung dari tab <b>Register Trial</b> (funnel & age group), <b>Student Database</b> (FP SD), dan <b>Revenue Record</b> (revenue) di Exboard untuk ${esc(data.period)}. Semua show up dihitung, termasuk Cross Poll dan 9–12 Yo. Sel Tanggal Full Payment berformat teks dibaca toleran.</span>`);
   } else if (data){
-    parts.push(`<span>Sumber: <a href="${FEED_URL}" target="_blank" rel="noopener">Feed Acquisition SA (dari Exboard)</a> (tab 02B Acquisition SA). Revenue di Exboard tercatat dalam ribuan rupiah. Mode Harian/Mingguan dan bulan lain dihitung langsung dari Exboard.</span>`);
+    parts.push(`<span>Sumber: <a href="${FEED_URL}" target="_blank" rel="noopener">Feed Acquisition SA (dari Exboard)</a> (tab 02B Acquisition SA). Revenue di Exboard tercatat dalam ribuan rupiah. Semua show up dihitung, termasuk Cross Poll dan 9–12 Yo. Mode Harian/Mingguan dan bulan lain dihitung langsung dari Exboard.</span>`);
   }
   $('#foot').innerHTML = parts.join('');
 }
@@ -589,7 +589,7 @@ async function ensureFeed(force){
   return true;
 }
 // Hitung satu periode langsung dari Exboard: Register Trial (leads/SU/paid/age group),
-// Student Database (FP SD), Revenue Record (revenue). Rumus mengikuti tab 02B Acquisition SA.
+// Student Database (FP SD), Revenue Record (revenue). Semua show up dihitung (termasuk Cross Poll & 9-12 Yo).
 async function computePeriod(from, to){
   if (!roster) throw Object.assign(new Error('feed'), {code:'feed'});
   if (!sdRows){
@@ -607,21 +607,19 @@ async function computePeriod(from, to){
   const isFull = o => o === 'regis + member fee' || o === 'member fee';
   for (const r of parseCSV(rtCsv).slice(1)){
     const a = agg.get(norm(r[1])); if (!a) continue;
-    const e = norm(r[0]), n = norm(r[2]), o = norm(r[3]), u = norm(r[4]), z = norm(r[5]), ad = norm(r[6]);
+    const e = norm(r[0]), n = norm(r[2]), o = norm(r[3]), u = norm(r[4]), z = norm(r[5]);
     a.leads++;
     if (n === 'true'){
-      // Show Up di 02B mengecualikan Cross Poll dan 9-12 Yo
-      if (ad !== 'cross poll' && e !== '9-12 yo') a.su++;
+      // Semua show up dihitung, termasuk Cross Poll dan 9-12 Yo.
+      a.su++;
       if (u) a.sunp++;
       if (z.startsWith('sangat aktif')) a.z++;
       const ai = AGE_IX[e]; if (ai != null) a.suAge[ai]++;
     } else if (n === 'false') a.noShow++;
-    if (ad !== 'cross poll'){
-      const ai = AGE_IX[e];
-      if (ai != null && (isDp(o) || isFull(o))) a.paidAge[ai]++;
-      if (isDp(o)) a.dp++;
-      if (isFull(o)) a.full++;
-    }
+    const ai = AGE_IX[e];
+    if (ai != null && (isDp(o) || isFull(o))) a.paidAge[ai]++;
+    if (isDp(o)) a.dp++;
+    if (isFull(o)) a.full++;
     if (n === 'true' && u) a.reasons.set(u, (a.reasons.get(u) || 0) + 1);
   }
   for (const r of sdRows){

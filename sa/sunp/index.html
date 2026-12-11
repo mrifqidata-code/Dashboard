@@ -119,7 +119,7 @@ const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab 
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
 const MIN_MONTH = '2026-05';                 // awal data Register Trial
 const MIN_DAY = MIN_MONTH + '-01';
-const CACHE_KEY = 'saSunp.cache.v1';
+const CACHE_KEY = 'saSunp.cache.v2';
 const UI_KEY = 'saSunp.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 const EMPTY = '(belum diisi)';
@@ -229,8 +229,8 @@ function aggregate(rows){
     if (!meta) continue;                                     // hanya SA di roster
     const date = parseDateAny(r[1]);
     if (!date || date < MIN_DAY || date > TODAY) continue;
-    const e = norm(r[2]), n = norm(r[4]), o = norm(r[5]), reasonRaw = String(r[6]||''), ad = norm(r[7]);
-    const show = n === 'true' && ad !== 'cross poll' && e !== '9-12 yo';   // aturan 02B
+    const n = norm(r[4]), o = norm(r[5]), reasonRaw = String(r[6]||'');
+    const show = n === 'true';   // semua show up, termasuk Cross Poll dan 9-12 Yo
     if (!show) continue;
     const isPaid = o === 'regis fee only' || o === 'regist fee only'
       || o === 'regis + member fee' || o === 'regist fee + member fee' || o === 'member fee';
@@ -383,7 +383,7 @@ function render(){
 function renderFoot(n){
   const parts = [];
   if (data) parts.push(`<span>${n} SA ditampilkan · ${esc(periodLabel())} · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
-  parts.push(`<span>Sumber: tab <b>Register Trial</b> di Exboard. SUNP = show up tanpa DP/Full; <b>Cross Poll</b> dan <b>9–12 Yo</b> tidak dihitung (sama dengan 02B). Angka = jumlah anak per alasan; baris &quot;(belum diisi)&quot; = alasan belum diisi SA.</span>`);
+  parts.push(`<span>Sumber: tab <b>Register Trial</b> di Exboard. SUNP = show up tanpa DP/Full; semua show up dihitung, termasuk <b>Cross Poll</b> dan <b>9–12 Yo</b>. Angka = jumlah anak per alasan; baris &quot;(belum diisi)&quot; = alasan belum diisi SA.</span>`);
   parts.push(`<span>Nama & center mengikuti roster tetap; baris tanpa nama SA roster tidak dihitung.</span>`);
   $('#foot').innerHTML = parts.join('');
 }
