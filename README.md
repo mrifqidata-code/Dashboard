@@ -39,15 +39,13 @@ datanya tetap ada di feed, jadi tinggal dicentang lagi kalau perlu. Tombol **Baw
 
 ## Tautan Center Manager
 
-Salinan halaman Student Advisor untuk Center Manager ada di folder `cm/`: Acquisition, Weekly, dan SUNP.
-Tampilannya tanpa menu internal dan tanpa pemilih Area — semua center ditampilkan — tetapi datanya tetap
-ditarik dari feed dan Exboard pusat yang sama (bukan salinan angka).
+Satu tautan untuk Center Manager: **`https://clck.ru/3XaBF3`** (halaman `cm/`). Di dalamnya ada tab
+Acquisition, Weekly, dan SUNP yang berganti tanpa pindah alamat. Tampilannya tanpa menu internal dan
+tanpa pemilih Area — semua center ditampilkan — tetapi datanya tetap ditarik dari feed dan Exboard pusat
+yang sama (bukan salinan angka).
 
-- Acquisition: `https://mrifqidata-code.github.io/Dashboard/cm/`
-- Weekly: `https://mrifqidata-code.github.io/Dashboard/cm/weekly/`
-- SUNP: `https://mrifqidata-code.github.io/Dashboard/cm/sunp/`
-
-Halaman ini statis seperti dashboard lainnya: siapa pun yang punya link bisa membukanya.
+Tautan pendek itu mengarah ke halaman `cm/` di GitHub Pages. Kalau alamat GitHub ingin benar-benar tidak
+terlihat (domain sendiri), perlu domain dan akses DNS.
 
 ## Cara data dibaca
 

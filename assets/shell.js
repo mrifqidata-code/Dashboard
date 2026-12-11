@@ -290,19 +290,20 @@ function mountNav(pageId){
    pemilih Area. Datanya tetap dari feed/Exboard pusat yang sama. */
 function mountCM(pageId){
   const TABS = [
-    {id:'acq',    label:'Acquisition', href:'cm/'},
+    {id:'acq',    label:'Acquisition', href:'cm/acq/'},
     {id:'weekly', label:'Weekly',      href:'cm/weekly/'},
     {id:'sunp',   label:'SUNP',        href:'cm/sunp/'}
   ];
+  const embed = /(?:^|[?&])embed=1(?:&|$)/.test(location.search);
   const top = document.querySelector('.top-inner');
   const header = document.querySelector('header.top');
-  if (top && !document.getElementById('cmBadge')){
+  if (!embed && top && !document.getElementById('cmBadge')){
     const b = document.createElement('span');
     b.id = 'cmBadge'; b.className = 'cmbadge'; b.textContent = 'Center Manager';
     const right = top.querySelector('.right');
     if (right) top.insertBefore(b, right); else top.appendChild(b);
   }
-  if (header){
+  if (!embed && header){
     const nav = document.createElement('nav');
     nav.className = 'subnav';
     nav.setAttribute('aria-label', 'Student Advisor');
