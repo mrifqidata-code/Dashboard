@@ -285,6 +285,34 @@ function mountNav(pageId){
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
 }
 
-window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, mountAreaPicker, font,
+/* ---------- Navigasi halaman Center Manager ----------
+   Salinan halaman Student Advisor untuk Center Manager: tanpa menu internal dan tanpa
+   pemilih Area. Datanya tetap dari feed/Exboard pusat yang sama. */
+function mountCM(pageId){
+  const TABS = [
+    {id:'acq',    label:'Acquisition', href:'cm/'},
+    {id:'weekly', label:'Weekly',      href:'cm/weekly/'},
+    {id:'sunp',   label:'SUNP',        href:'cm/sunp/'}
+  ];
+  const top = document.querySelector('.top-inner');
+  const header = document.querySelector('header.top');
+  if (top && !document.getElementById('cmBadge')){
+    const b = document.createElement('span');
+    b.id = 'cmBadge'; b.className = 'cmbadge'; b.textContent = 'Center Manager';
+    const right = top.querySelector('.right');
+    if (right) top.insertBefore(b, right); else top.appendChild(b);
+  }
+  if (header){
+    const nav = document.createElement('nav');
+    nav.className = 'subnav';
+    nav.setAttribute('aria-label', 'Student Advisor');
+    nav.innerHTML = `<div class="wrap">${TABS.map(t =>
+      `<a href="${ROOT + t.href}"${t.id === pageId ? ' aria-current="page"' : ''}>${t.label}</a>`).join('')}</div>`;
+    header.insertAdjacentElement('afterend', nav);
+  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
+}
+
+window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, mountCM, mountAreaPicker, font,
   PIN_KEY, privateApi, isPinErr};
 })();

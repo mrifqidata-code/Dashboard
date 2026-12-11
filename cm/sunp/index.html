@@ -1,0 +1,422 @@
+<!-- Salinan halaman Student Advisor untuk Center Manager (dari folder sa/). Sinkronkan bila halaman asli berubah. -->
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SUNP per SA</title>
+<meta name="description" content="Alasan belum DP (SUNP) per Student Advisor, per center, mingguan atau bulanan.">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<meta name="theme-color" content="#1B6FB5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B1114" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../../assets/shell.css">
+<link rel="stylesheet" href="../../assets/report.css">
+<style>
+/* Bar kontrol */
+.top .right{flex:none}
+.fbar{position:sticky;top:0;z-index:20;background:var(--page);border-bottom:1px solid var(--border)}
+.fb{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.mseg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:3px;gap:2px;flex:none}
+.mseg button{border:0;background:transparent;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;color:var(--ink-2);white-space:nowrap}
+.mseg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.mseg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pnav{display:inline-flex;align-items:center;background:var(--surface);border:1px solid var(--border-2);border-radius:11px;flex:none;overflow:hidden}
+.pnav button{border:0;background:transparent;width:34px;height:34px;display:grid;place-items:center;cursor:pointer;color:var(--ink-2)}
+.pnav button:hover:not(:disabled){background:var(--surface-2);color:var(--ink)}
+.pnav button:disabled{opacity:.35;cursor:not-allowed}
+.pnav button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pnav .plab{min-width:148px;padding:0 8px;text-align:center;font-weight:700;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fb .cchips{flex:1 1 260px}
+
+/* Matriks alasan × SA */
+.mx-wrap{overflow:auto;max-height:68vh;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+table.mx{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12.5px}
+.mx th,.mx td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mx tbody tr:last-child td{border-bottom:0}
+.mx thead{position:sticky;top:0;z-index:6}
+.mx thead th{background:var(--surface-2);color:var(--ink-2);border-bottom:1px solid var(--border-2)}
+.mx th.mth{text-align:center;font-weight:700;color:var(--ink);font-size:12px;padding:8px 6px;border-left:2px solid var(--border-2)}
+.mx th.mth:first-of-type{border-left:0}
+.mx th.wth{text-align:center;font-weight:600;color:var(--ink-2);min-width:54px;padding:6px 6px}
+.mx th.wth.mstart{border-left:2px solid var(--border-2)}
+.mx td.mstart{border-left:2px solid var(--border-2)}
+.mx .rcol{text-align:left;position:sticky;left:0;background:var(--surface);min-width:206px;max-width:250px;white-space:normal;line-height:1.28;z-index:3;box-shadow:1px 0 0 var(--border-2)}
+.mx thead .rcol{background:var(--surface-2);z-index:9;vertical-align:middle;font-size:12px}
+.mx .rcol .sh{display:block;font-size:10px;color:var(--muted);font-weight:500;margin-top:1px}
+.mx .scol{position:sticky;right:0;background:var(--surface);font-weight:700;z-index:2;box-shadow:-1px 0 0 var(--border-2);border-left:1px solid var(--border)}
+.mx thead .scol{background:var(--surface-2);z-index:9;color:var(--ink);font-weight:700;vertical-align:middle}
+.mx td.v{min-width:54px}
+.mx td.z{color:var(--muted);font-weight:400}
+.mx td.hot{color:var(--crit-ink);background:var(--crit-bg)}
+.mx tr.tot td{background:var(--accent-soft);font-weight:800}
+.mx tr.tot .rcol{background:var(--accent-soft)}
+.mx tr.tot .scol{background:var(--accent-soft)}
+.mx .cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+.mx thead .mth.tot-head{border-left:2px solid var(--border-2)}
+.kpi .k-val.reason{font-size:15px;font-weight:650;letter-spacing:0;line-height:1.3;margin-top:7px}
+@media (max-width:600px){
+  .mx .rcol{min-width:152px;max-width:170px}
+  .pnav .plab{min-width:120px}
+}
+</style>
+<link rel="stylesheet" href="../../assets/brand.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="logo" aria-hidden="true"><img src="../../assets/sparks-mark.png" alt="" width="34" height="34"></div>
+    <div class="brand">
+      <h1>SUNP per SA</h1>
+      <p>Student Advisor · alasan belum DP</p>
+    </div>
+    <div class="right">
+      <span class="sync" id="status">Memuat…</span>
+      <button class="btn icon" id="pullBtn" type="button" aria-label="Tarik ulang data"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div class="fbar">
+  <div class="wrap fb">
+    <div class="mseg" id="modeSeg" role="group" aria-label="Pilih periode">
+      <button type="button" data-mode="week" aria-pressed="true">Mingguan</button>
+      <button type="button" data-mode="month" aria-pressed="false">Bulanan</button>
+    </div>
+    <div class="pnav">
+      <button type="button" id="prevBtn" aria-label="Periode sebelumnya"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span class="plab" id="plab">—</span>
+      <button type="button" id="nextBtn" aria-label="Periode berikutnya"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="cchips" id="cChips" role="group" aria-label="Filter center"></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="notice" id="errBox" hidden></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="sec-head"><h2 id="matrixTitle">Alasan SUNP × SA</h2><span class="note" id="matrixSub" style="margin:0"></span></div>
+  <div class="mx-wrap" id="matrixWrap"><div class="skel"></div><div class="skel"></div></div>
+  <div class="foot" id="foot"></div>
+</main>
+
+<script src="../../assets/shell.js"></script>
+<script>
+(function(){
+'use strict';
+const {esc, lsGet, lsSet, fmtTime, parseCSV} = DA;
+const $ = s => document.querySelector(s);
+DA.mountCM('sunp');
+
+/* ================= Konfigurasi ================= */
+const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab Register Trial
+const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
+const MIN_MONTH = '2026-05';                 // awal data Register Trial
+const MIN_DAY = MIN_MONTH + '-01';
+const CACHE_KEY = 'saSunp.cache.v3';
+const UI_KEY = 'saSunp.ui.v1';
+const STALE_MS = 10 * 60 * 1000;
+const EMPTY = '(belum diisi)';
+// Roster SA per center — satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
+const ROSTER = DA.SA_ROSTER;
+const ROSTER_IX = new Map();
+Object.entries(ROSTER).forEach(([c, list]) => list.forEach((n, i) => {
+  ROSTER_IX.set(n.toLowerCase(), {name:n, center:c, order:i});
+}));
+// Halaman Center Manager: semua center roster, tanpa pemilih Area.
+const CENTERS = DA.AREA_KNOWN.filter(c => ROSTER[c]);
+const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)'};
+const MON3 = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+/* ================= Util ================= */
+const fmt = (v, d=1) => (v==null || isNaN(v)) ? '—' : Number(v).toLocaleString('id-ID',{maximumFractionDigits:d});
+const fmtPct = (v, d=1) => (v==null || isNaN(v)) ? '—' : fmt(v, d) + '%';
+const pad2 = n => String(n).padStart(2,'0');
+const isoOf = d => d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
+const TODAY = isoOf(new Date());
+const CUR_MONTH = TODAY.slice(0,7);
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d); };
+function isoWeekOf(s){
+  const d = new Date(s + 'T12:00:00');
+  const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay()+6)%7));
+  const thu = new Date(mon); thu.setDate(mon.getDate()+3);
+  const y = thu.getFullYear(), jan4 = new Date(y, 0, 4, 12);
+  const w1 = new Date(jan4); w1.setDate(jan4.getDate() - ((jan4.getDay()+6)%7));
+  return y + '-W' + pad2(Math.round((mon - w1)/6048e5) + 1);
+}
+function mondayOf(week){
+  const [y, w] = week.split('-W').map(Number), jan4 = new Date(y, 0, 4, 12);
+  const mon = new Date(jan4); mon.setDate(jan4.getDate() - ((jan4.getDay()+6)%7) + (w-1)*7);
+  return isoOf(mon);
+}
+const shiftWk = (k, n) => isoWeekOf(addDays(mondayOf(k), n*7));
+function shiftMonth(k, n){
+  let [y, m] = k.split('-').map(Number); m += n;
+  y += Math.floor((m-1)/12); m = ((m-1)%12+12)%12 + 1;
+  return y + '-' + pad2(m);
+}
+const WEEK_MIN = isoWeekOf(MIN_DAY), WEEK_MAX = isoWeekOf(TODAY);
+const MONTH_MIN = MIN_MONTH, MONTH_MAX = CUR_MONTH;
+const MON_EN3 = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function parseDateAny(s){
+  s = String(s==null ? '' : s).replace(/\s+/g,' ').trim(); if (!s) return null;
+  let m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+  if ((m = /^(\d{1,2})[ \-]([A-Za-z]{3,})\.?[ \-](\d{4})$/.exec(s))){
+    const k = MON_EN3.indexOf(m[2].slice(0,3).toLowerCase());
+    return k >= 0 ? `${m[3]}-${pad2(k+1)}-${pad2(m[1])}` : null;
+  }
+  if ((m = /^([A-Za-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(s))){
+    const k = MON_EN3.indexOf(m[1].slice(0,3).toLowerCase());
+    return k >= 0 ? `${m[3]}-${pad2(k+1)}-${pad2(m[2])}` : null;
+  }
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))){
+    const a = +m[1], b = +m[2];
+    if (b > 12) return `${m[3]}-${pad2(a)}-${pad2(b)}`;
+    return `${m[3]}-${pad2(b)}-${pad2(a)}`;
+  }
+  return null;
+}
+const norm = s => String(s||'').toLowerCase().replace(/\s+/g,' ').trim();
+const monthLabel = m => `${MON_PJG[+m.slice(5)-1]} ${m.slice(0,4)}`;
+function weekSpan(mon, sun){
+  const a = new Date(mon+'T12:00:00'), b = new Date(sun+'T12:00:00');
+  const left = `${a.getDate()}${a.getMonth() !== b.getMonth() ? ' ' + MON3[a.getMonth()] : ''}`;
+  return `${left}–${b.getDate()} ${MON3[b.getMonth()]} ${b.getFullYear()}`;
+}
+
+/* ================= State ================= */
+let data = null, pulling = false;
+let ui = Object.assign({mode:'week'}, lsGet(UI_KEY) || {});
+if (ui.mode !== 'week' && ui.mode !== 'month') ui.mode = 'week';
+if (!/^\d{4}-W\d{2}$/.test(ui.wk || '') || ui.wk < WEEK_MIN || ui.wk > WEEK_MAX) ui.wk = WEEK_MAX;
+if (!/^\d{4}-\d{2}$/.test(ui.mon || '') || ui.mon < MONTH_MIN || ui.mon > MONTH_MAX) ui.mon = MONTH_MAX;
+const periodKey = () => ui.mode === 'week' ? ui.wk : ui.mon;
+function periodLabel(){
+  if (ui.mode === 'week'){ const mon = mondayOf(ui.wk); return `W${ui.wk.slice(6)} · ${weekSpan(mon, addDays(mon, 6))}`; }
+  return monthLabel(ui.mon);
+}
+const inRange = {
+  prev(){ if (ui.mode === 'week'){ const p = shiftWk(ui.wk, -1); return p >= WEEK_MIN ? p : null; } const p = shiftMonth(ui.mon, -1); return p >= MONTH_MIN ? p : null; },
+  next(){ if (ui.mode === 'week'){ const p = shiftWk(ui.wk, 1); return p <= WEEK_MAX ? p : null; } const p = shiftMonth(ui.mon, 1); return p <= MONTH_MAX ? p : null; }
+};
+
+function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
+function showErr(html){ const b = $('#errBox'); b.innerHTML = html || ''; b.hidden = !html; }
+
+/* ================= Baca Register Trial ================= */
+async function gvizCsv(sheet, tq){
+  const url = `https://docs.google.com/spreadsheets/d/${EX_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&tq=${encodeURIComponent(tq)}`;
+  const res = await fetch(url, {cache:'no-store', credentials:'omit'});
+  if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), {code:'gviz'});
+  return res.text();
+}
+function blankPeriod(){ return {su:0, sunp:0, reasons:{}}; }
+function newSa(meta){
+  return {name:meta.name, center:meta.center, order:meta.order, weeks:new Map(), months:new Map()};
+}
+function aggregate(rows){
+  const byKey = new Map();
+  for (const r of rows){
+    const meta = ROSTER_IX.get(String(r[3]||'').trim().toLowerCase());
+    if (!meta) continue;                                     // hanya SA di roster
+    const date = parseDateAny(r[1]);
+    if (!date || date < MIN_DAY || date > TODAY) continue;
+    const n = norm(r[4]), o = norm(r[5]), reasonRaw = String(r[6]||'');
+    const show = n === 'true';   // semua show up, termasuk Cross Poll dan 9-12 Yo
+    if (!show) continue;
+    const isPaid = o === 'regis fee only' || o === 'regist fee only'
+      || o === 'regis + member fee' || o === 'regist fee + member fee' || o === 'member fee';
+    const reason = String(reasonRaw).replace(/\s+/g,' ').trim() || EMPTY;
+
+    const key = meta.name.toLowerCase();
+    let s = byKey.get(key);
+    if (!s){ s = newSa(meta); byKey.set(key, s); }
+    const wk = isoWeekOf(date), mo = date.slice(0,7);
+    for (const [map, k] of [[s.weeks, wk], [s.months, mo]]){
+      let b = map.get(k);
+      if (!b){ b = blankPeriod(); map.set(k, b); }
+      b.su++;
+      if (!isPaid){ b.sunp++; b.reasons[reason] = (b.reasons[reason] || 0) + 1; }
+    }
+  }
+  const pack = map => { const o = {}; map.forEach((b, k) => { o[k] = {su:b.su, sunp:b.sunp, reasons:Object.assign({}, b.reasons)}; }); return o; };
+  const out = [];
+  ROSTER_IX.forEach((meta, key) => {
+    const s = byKey.get(key);
+    out.push({name:meta.name, center:meta.center, order:meta.order,
+      weeks: s ? pack(s.weeks) : {}, months: s ? pack(s.months) : {}});
+  });
+  return out;
+}
+async function fetchSunp(){
+  const tq = `select A,B,E,J,N,O,U,AD where B >= date '${MIN_DAY}' and B <= date '${TODAY}'`;
+  const text = await gvizCsv('Register Trial', tq);
+  const rows = parseCSV(text);
+  if (rows.length < 2) throw Object.assign(new Error('empty'), {code:'empty'});
+  return aggregate(rows.slice(1));
+}
+async function load(force){
+  if (pulling) return;
+  pulling = true;
+  $('#pullBtn').disabled = true; $('#pullBtn').classList.add('spin');
+  if (!data) $('#matrixWrap').innerHTML = '<div class="skel"></div><div class="skel"></div>';
+  setStatus('busy', 'Menarik data…');
+  try {
+    const sas = await fetchSunp();
+    data = {sas, pulledAt:Date.now(), src:'calc'};
+    lsSet(CACHE_KEY, {sas, pulledAt:data.pulledAt, to:TODAY});
+    setStatus('ok', 'Tersinkron · ' + fmtTime(data.pulledAt));
+    showErr('');
+  } catch(err){
+    setStatus('err', data ? 'Data ' + fmtTime(data.pulledAt) : 'Gagal menarik');
+    showErr(`<b>Data SUNP belum bisa dihitung.</b> Tab <b>Register Trial</b> di Exboard belum bisa dibaca. ` +
+      `Buka <a href="${EX_URL}" target="_blank" rel="noopener">Exboard</a> dan pastikan sheet-nya bisa diakses publik, lalu klik tarik ulang.` +
+      (data ? ` Menampilkan data terakhir (${esc(fmtTime(data.pulledAt))}).` : ''));
+  } finally {
+    pulling = false;
+    $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
+    render();
+  }
+}
+
+/* ================= Nilai ================= */
+const bucketOf = (s, key) => (ui.mode === 'week' ? s.weeks[key] : s.months[key]) || null;
+const pct = (a, b) => b ? a / b * 100 : null;
+const sunpTone = v => v == null ? '' : v <= 55 ? 'g' : v > 65 ? 'r' : 'y';   // sama dengan halaman SUNP center
+
+/* ================= Render ================= */
+function render(){
+  const present = data ? CENTERS.filter(c => data.sas.some(s => s.center === c)) : CENTERS;
+  ui.center = DA.centerChips($('#cChips'), present, c => { ui.center = c; render(); });
+
+  $('#modeSeg').querySelectorAll('button[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === ui.mode)));
+  $('#plab').textContent = periodLabel();
+  const prev = inRange.prev(), next = inRange.next();
+  $('#prevBtn').disabled = !prev;
+  $('#nextBtn').disabled = !next;
+
+  const key = periodKey();
+  const scope = data ? data.sas.filter(s => CENTERS.includes(s.center) && (ui.center === 'ALL' || s.center === ui.center)) : [];
+  const scopeLabel = ui.center === 'ALL' ? 'semua area' : ui.center;
+  $('#matrixTitle').textContent = `Alasan SUNP × SA · ${scopeLabel}`;
+  $('#matrixSub').textContent = `${periodLabel()} · ${ui.mode === 'week' ? 'mingguan' : 'bulanan'}`;
+
+  let su = 0, sunp = 0, withSunp = 0;
+  const reasonTotals = new Map();
+  scope.forEach(s => {
+    const b = bucketOf(s, key); if (!b) return;
+    su += b.su; sunp += b.sunp;
+    if (b.sunp > 0) withSunp++;
+    Object.keys(b.reasons).forEach(r => reasonTotals.set(r, (reasonTotals.get(r) || 0) + b.reasons[r]));
+  });
+  const ranked = [...reasonTotals].sort((a, b) => (a[0] === EMPTY) - (b[0] === EMPTY) || b[1] - a[1]);
+  const top = ranked.find(x => x[0] !== EMPTY) || ranked[0] || null;
+  const sp = pct(sunp, su);
+
+  $('#kpis').innerHTML = `
+    <div class="kpi"><div class="k-label">SUNP · ${esc(ui.center === 'ALL' ? 'semua area' : ui.center)}</div><div class="k-val">${fmt(sunp,0)}</div><div class="k-foot">${fmt(su,0)} show up · ${esc(periodLabel())}</div></div>
+    <div class="kpi"><div class="k-label">SUNP % dari show up</div><div class="k-val ${sunpTone(sp)}">${fmtPct(sp)}</div><div class="k-foot">${fmt(sunp,0)} belum bayar / ${fmt(su,0)} show up</div></div>
+    <div class="kpi"><div class="k-label">Alasan terbanyak</div><div class="k-val reason">${top ? esc(top[0]) : '—'}</div><div class="k-foot">${top ? `${fmt(top[1],0)} anak · ${fmtPct(pct(top[1], sunp),0)} dari SUNP` : 'Belum ada SUNP'}</div></div>
+    <div class="kpi"><div class="k-label">SA dengan SUNP</div><div class="k-val">${fmt(withSunp,0)}</div><div class="k-foot">dari ${fmt(scope.length,0)} SA di ${esc(ui.center === 'ALL' ? 'area ini' : ui.center)}</div></div>`;
+
+  if (!data){
+    $('#matrixWrap').innerHTML = pulling ? '' : `<div class="empty-state"><h2>Belum ada data</h2><p>Data SUNP belum pernah berhasil ditarik di perangkat ini. Klik tarik ulang untuk memuat.</p></div>`;
+    renderFoot(0);
+    return;
+  }
+  if (!sunp){
+    $('#matrixWrap').innerHTML = `<div class="empty-state"><h2>Tidak ada SUNP di periode ini</h2><p>Semua show up ${esc(scopeLabel)} pada ${esc(periodLabel())} sudah DP/Full, atau datanya belum ada.</p></div>`;
+    renderFoot(scope.length);
+    return;
+  }
+
+  const groups = CENTERS
+    .filter(c => scope.some(s => s.center === c))
+    .map(c => ({center:c, sas:scope.filter(s => s.center === c).sort((a, b) => a.order - b.order)}));
+  const cols = [];
+  groups.forEach(g => g.sas.forEach(s => cols.push(s)));
+
+  const cellOf = (s, reason) => {
+    const b = bucketOf(s, key);
+    return b && b.reasons[reason] ? b.reasons[reason] : 0;
+  };
+  const cell = (s, reason, extra) => {
+    const v = cellOf(s, reason);
+    return `<td class="v${v ? '' : ' z'}${extra || ''}">${v ? fmt(v, 0) : '–'}</td>`;
+  };
+  const rowTotal = reason => cols.reduce((a, s) => a + cellOf(s, reason), 0);
+
+  const h = [];
+  h.push('<table class="mx"><thead><tr class="mhead"><th class="rcol" rowspan="2">Alasan belum DP</th>');
+  groups.forEach(g => {
+    h.push(`<th class="mth" colspan="${g.sas.length}"><span class="cdot" style="background:${CCOLOR[g.center] || 'var(--accent)'}"></span>${esc(g.center)}</th>`);
+  });
+  h.push('<th class="mth scol tot-head" rowspan="2">Total</th>');
+  h.push('</tr><tr class="whead">');
+  cols.forEach(s => h.push(`<th class="wth">${esc(s.name)}</th>`));
+  h.push('</tr></thead><tbody>');
+
+  ranked.forEach(([reason, total]) => {
+    const share = pct(total, sunp);
+    h.push(`<tr><td class="rcol" title="${esc(reason)}"><span>${esc(reason)}</span><span class="sh">${fmtPct(share,0)} dari SUNP</span></td>`);
+    h.push(cols.map(s => cell(s, reason)).join(''));
+    h.push(`<td class="scol">${fmt(total, 0)}</td></tr>`);
+  });
+
+  const saTotals = cols.map(s => { const b = bucketOf(s, key); return b ? b.sunp : 0; });
+  h.push(`<tr class="tot"><td class="rcol">TOTAL SUNP</td>`);
+  h.push(saTotals.map(v => `<td class="v${v ? '' : ' z'}">${v ? fmt(v, 0) : '–'}</td>`).join(''));
+  h.push(`<td class="scol">${fmt(sunp, 0)}</td></tr>`);
+  h.push('</tbody></table>');
+  $('#matrixWrap').innerHTML = h.join('');
+  renderFoot(scope.length);
+}
+
+function renderFoot(n){
+  const parts = [];
+  if (data) parts.push(`<span>${n} SA ditampilkan · ${esc(periodLabel())} · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
+  parts.push(`<span>Sumber: tab <b>Register Trial</b> di Exboard. SUNP = show up tanpa DP/Full; semua show up dihitung, termasuk <b>Cross Poll</b> dan <b>9–12 Yo</b>. Angka = jumlah anak per alasan; baris &quot;(belum diisi)&quot; = alasan belum diisi SA.</span>`);
+  parts.push(`<span>Nama & center mengikuti roster tetap; baris tanpa nama SA roster tidak dihitung.</span>`);
+  $('#foot').innerHTML = parts.join('');
+}
+
+/* ================= Event ================= */
+$('#modeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]'); if (!b || b.dataset.mode === ui.mode) return;
+  ui.mode = b.dataset.mode;
+  lsSet(UI_KEY, ui);
+  render();
+});
+$('#prevBtn').addEventListener('click', () => {
+  const p = inRange.prev(); if (!p) return;
+  if (ui.mode === 'week') ui.wk = p; else ui.mon = p;
+  lsSet(UI_KEY, ui); render();
+});
+$('#nextBtn').addEventListener('click', () => {
+  const p = inRange.next(); if (!p) return;
+  if (ui.mode === 'week') ui.wk = p; else ui.mon = p;
+  lsSet(UI_KEY, ui); render();
+});
+$('#pullBtn').addEventListener('click', () => load(true));
+
+/* ================= Mulai ================= */
+const cached = lsGet(CACHE_KEY);
+if (cached && Array.isArray(cached.sas)){
+  data = {sas:cached.sas, pulledAt:cached.pulledAt, src:'cache'};
+  setStatus('ok', 'Data ' + fmtTime(cached.pulledAt));
+}
+render();
+if (!cached || cached.to !== TODAY || Date.now() - (cached.pulledAt || 0) > STALE_MS) load(false);
+})();
+</script>
+</body>
+</html>

@@ -19,6 +19,8 @@ datanya tetap ada di feed, jadi tinggal dicentang lagi kalau perlu. Tombol **Baw
 | **Student Advisor** | Acquisition (CVR SU→Paid, CVR Baby Tiny, Full Pay Rate, FP SD, Revenue) | `sa/` | Feed Acquisition SA (tab 02B) + Exboard mentah untuk periode lain |
 | | Retention per SA Retention (SAR) | `sa/retention/` | Feed Dashboard Tambahan (tab 03) |
 | | PIP (band & status PIP / Watch / OK per advisor) | `sa/pip/` | Feed Dashboard Tambahan (tab 05) |
+| | Weekly per SA (show up, CVR SU→Paid, DP → FP, P-Band; subtotal per bulan + total periode) | `sa/weekly/` | Register Trial (Exboard) |
+| | SUNP per SA (alasan belum DP × advisor, mingguan/bulanan) | `sa/sunp/` | Register Trial (Exboard) |
 | **Kelas** | Slot Map (klik slot → coach yang tersedia di jam itu) | `kelas/` | Feed Slot Map (Reguler Class Availability) |
 | | Utilisasi per age group & hari, headroom, kelas trial | `kelas/utilisasi/` | Feed Dashboard Tambahan (tab 08) |
 | | Coach (beban murid, sesi per hari, level murid) | `kelas/coach/` | Feed Dashboard Tambahan (tab 11, dan tabel G tab 08) |
@@ -34,6 +36,18 @@ datanya tetap ada di feed, jadi tinggal dicentang lagi kalau perlu. Tombol **Baw
 - `index.html` langsung membuka halaman terakhir yang dilihat. `rekap/` dan `slot-map/` hanya mengalihkan
   ke `center/` dan `kelas/` (alamat lama).
 - Bisa dipasang ke home screen (manifest + service worker); data terakhir tetap tampil saat offline.
+
+## Tautan Center Manager
+
+Salinan halaman Student Advisor untuk Center Manager ada di folder `cm/`: Acquisition, Weekly, dan SUNP.
+Tampilannya tanpa menu internal dan tanpa pemilih Area — semua center ditampilkan — tetapi datanya tetap
+ditarik dari feed dan Exboard pusat yang sama (bukan salinan angka).
+
+- Acquisition: `https://mrifqidata-code.github.io/Dashboard/cm/`
+- Weekly: `https://mrifqidata-code.github.io/Dashboard/cm/weekly/`
+- SUNP: `https://mrifqidata-code.github.io/Dashboard/cm/sunp/`
+
+Halaman ini statis seperti dashboard lainnya: siapa pun yang punya link bisa membukanya.
 
 ## Cara data dibaca
 
