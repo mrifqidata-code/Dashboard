@@ -134,7 +134,7 @@ DA.mountNav('sa-weekly');
 const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab Register Trial
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
 const MIN_MONTH = '2026-05';                 // awal data Register Trial
-const CACHE_KEY = 'saWeekly.cache.v3';
+const CACHE_KEY = 'saWeekly.cache.v4';
 const UI_KEY = 'saWeekly.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 // Roster SA per center — satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
@@ -269,7 +269,7 @@ function aggregate(rows){
 
     const key = meta.name.toLowerCase();
     let s = byName.get(key);
-    if (!s){ s = {weeks:new Map()}; byName.set(key, s); }
+    if (!s){ s = {weeks:new Map(), months:new Map()}; byName.set(key, s); }
 
     const e = norm(r[2]), n = norm(r[4]), o = norm(r[5]), ad = norm(r[6]);
     const isDp = o === 'regis fee only' || o === 'regist fee only';
@@ -278,22 +278,27 @@ function aggregate(rows){
     const paid = (isDp || isFull) && ad !== 'cross poll';
     if (!show && !paid) continue;
 
-    const wk = wkOf(date);
-    let c = s.weeks.get(wk);
-    if (!c){ c = {su:0, dp:0, full:0}; s.weeks.set(wk, c); }
-    if (show) c.su++;
-    if (isDp) c.dp++;
-    if (isFull) c.full++;
+    // Bucket per ISO week (untuk kolom week) dan per bulan tanggal (untuk subtotal bulan).
+    for (const [map, k] of [[s.weeks, wkOf(date)], [s.months, date.slice(0,7)]]){
+      let c = map.get(k);
+      if (!c){ c = {su:0, dp:0, full:0}; map.set(k, c); }
+      if (show) c.su++;
+      if (isDp) c.dp++;
+      if (isFull) c.full++;
+    }
   }
   // Semua nama di roster selalu muncul (walau belum ada data pada rentang ini).
   const out = [];
   ROSTER_IX.forEach((meta, key) => {
-    const s = byName.get(key), weeks = {}, total = {su:0, dp:0, full:0};
-    if (s) s.weeks.forEach((c, wk) => {
-      weeks[wk] = {su:c.su, dp:c.dp, full:c.full};
-      total.su += c.su; total.dp += c.dp; total.full += c.full;
-    });
-    out.push({name:meta.name, center:meta.center, order:meta.order, weeks, total});
+    const s = byName.get(key), weeks = {}, months = {}, total = {su:0, dp:0, full:0};
+    if (s){
+      s.weeks.forEach((c, wk) => {
+        weeks[wk] = {su:c.su, dp:c.dp, full:c.full};
+        total.su += c.su; total.dp += c.dp; total.full += c.full;
+      });
+      s.months.forEach((c, mo) => { months[mo] = {su:c.su, dp:c.dp, full:c.full}; });
+    }
+    out.push({name:meta.name, center:meta.center, order:meta.order, weeks, months, total});
   });
   return out;
 }
@@ -395,14 +400,15 @@ function render(){
   groups.forEach(g => g.sas.sort((a, b) => (b.total.su - a.total.su) || (a.order - b.order) || a.name.localeCompare(b.name)));
 
   const weeks = PLAN.weeks;
-  // Akumulasi bulan: semua week dalam bulan itu. Null bila tidak ada baris sama sekali.
+  // Akumulasi bulan dari tanggal aktual baris (bukan penjumlahan kolom week).
+  // Null bila tidak ada baris sama sekali.
   const sumMonth = (sas, m) => {
     let any = false;
     const t = {su:0, dp:0, full:0};
-    PLAN.by.get(m).forEach(w => sas.forEach(s => {
-      const c = s.weeks[w.key];
+    sas.forEach(s => {
+      const c = s.months[m];
       if (c){ any = true; t.su += c.su; t.dp += c.dp; t.full += c.full; }
-    }));
+    });
     return any ? t : null;
   };
   // Isi satu sel menurut metrik aktif (tanpa class posisi).
@@ -489,7 +495,7 @@ function renderLegend(){
     el.innerHTML = `<span>Angka = jumlah show up per week.</span>
       <span class="muted">Kolom <b>Total</b> di akhir tiap bulan = akumulasi bulan itu; kolom <b>TOTAL</b> kanan = akumulasi seluruh periode.</span>
       <span class="muted">Show up mengikuti 02B: Cross Poll dan 9–12 Yo tidak dihitung.</span>
-      <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
+      <span class="muted">Week = ISO Senin–Minggu; blok bulan di header memakai bulan dengan hari terbanyak di week itu, sedangkan kolom <b>Total</b> bulan dihitung dari tanggal baris (sama dengan halaman Acquisition/PIP).</span>`;
     return;
   }
   const isCvr = metric === 'cvr';
@@ -498,7 +504,7 @@ function renderLegend(){
       <span><i class="lg y"></i>P2 · CVR 40–44,9%</span>
       <span><i class="lg r"></i>P3 · CVR < 40%</span>
       <span class="muted">P-Band = band dari CVR SU→Paid (total paid ÷ show up), ambang sama dengan Settings Exboard. Kolom <b>Total</b> bulan & <b>TOTAL</b> = band dari CVR akumulasi, bukan rata-rata band mingguan.</span>
-      <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
+      <span class="muted">Week = ISO Senin–Minggu; blok bulan di header memakai bulan dengan hari terbanyak di week itu, sedangkan kolom <b>Total</b> bulan dihitung dari tanggal baris (sama dengan halaman Acquisition/PIP).</span>`;
     return;
   }
   el.innerHTML = `<span><i class="lg g"></i>${isCvr ? 'CVR ≥ 45%' : 'DP → FP ≥ 80%'}</span>
@@ -506,7 +512,7 @@ function renderLegend(){
     <span><i class="lg r"></i>${isCvr ? 'CVR < 35%' : 'DP → FP < 70%'}</span>
     <span class="muted">${isCvr ? 'CVR = total paid ÷ show up' : 'DP → FP = paid full ÷ total paid'}</span>
     <span class="muted">Kolom <b>Total</b> bulan & <b>TOTAL</b> dihitung dari total agregat (bukan rata-rata persentase mingguan).</span>
-    <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
+    <span class="muted">Week = ISO Senin–Minggu; blok bulan di header memakai bulan dengan hari terbanyak di week itu, sedangkan kolom <b>Total</b> bulan dihitung dari tanggal baris (sama dengan halaman Acquisition/PIP).</span>`;
 }
 function renderFoot(n){
   const parts = [];
