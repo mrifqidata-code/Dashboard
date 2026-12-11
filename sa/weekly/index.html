@@ -69,6 +69,11 @@ table.matrix{border-collapse:separate;border-spacing:0;width:max-content;min-wid
 .lg.y{background:var(--warn-bg);border-color:var(--warn)}
 .lg.r{background:var(--crit-bg);border-color:var(--crit)}
 #legend span{display:inline-flex;align-items:center;gap:6px}
+/* P-Band pill */
+.matrix td .bd{display:inline-block;min-width:30px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.5;border:1px solid transparent}
+.bd.p1{background:var(--good-bg);color:var(--good-ink);border-color:var(--good)}
+.bd.p2{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn)}
+.bd.p3{background:var(--crit-bg);color:var(--crit-ink);border-color:var(--crit)}
 </style>
 <link rel="stylesheet" href="../../assets/brand.css">
 </head>
@@ -93,6 +98,7 @@ table.matrix{border-collapse:separate;border-spacing:0;width:max-content;min-wid
       <button type="button" data-m="su" aria-pressed="true">Show Up</button>
       <button type="button" data-m="cvr" aria-pressed="false">CVR SU→Paid</button>
       <button type="button" data-m="dpfp" aria-pressed="false">DP → FP</button>
+      <button type="button" data-m="band" aria-pressed="false" title="Band dari CVR SU→Paid: P1 ≥ 45%, P2 ≥ 40%, P3 < 40%">P-Band</button>
     </div>
     <div class="cchips" id="cChips" role="group" aria-label="Filter center"></div>
   </div>
@@ -134,10 +140,14 @@ const CENTERS = DA.centers().filter(c => ROSTER[c]);
 const METRICS = {
   su:   {label:'Show Up'},
   cvr:  {label:'CVR SU→Paid'},
-  dpfp: {label:'DP → FP'}
+  dpfp: {label:'DP → FP'},
+  band: {label:'P-Band'}
 };
 // Threshold warna sama dengan halaman Rekap Acquisition
 const TH = {cvr:{g:45, r:35}, dpfp:{g:80, r:70}};
+// Ambang P-Band dari tab Settings Exboard: P1 >= 45%, P2 >= 40% CVR SU→Paid,
+// sisanya P3. Band dihitung dari CVR SU→Paid per week (bukan blended).
+const BAND = {p1:45, p2:40};
 const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)'};
 const MON3 = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -322,6 +332,13 @@ function toneOf(m, v){
   const t = TH[m];
   return v >= t.g ? 'g' : v < t.r ? 'r' : 'y';
 }
+const bandOfCvr = v => v == null ? null : v >= BAND.p1 ? 'P1' : v >= BAND.p2 ? 'P2' : 'P3';
+function bandsOf(c){
+  if (!c) return null;
+  const paid = paidOf(c);
+  const cvr = c.su > 0 ? paid / c.su * 100 : null;
+  return {su:c.su, paid, cvr, band:bandOfCvr(cvr)};
+}
 function aggWeek(list, wk){
   const t = {su:0, dp:0, full:0};
   list.forEach(s => { const c = s.weeks[wk]; if (c){ t.su += c.su; t.dp += c.dp; t.full += c.full; } });
@@ -370,13 +387,21 @@ function render(){
 
   const weeks = PLAN.weeks;
   const cell = (c, extra, i) => {
+    const pos = [
+      extra,
+      i === 0 || weeks[i-1].month !== weeks[i].month ? 'mstart' : '',
+      weeks[i].key === CUR_WEEK ? 'cw' : ''
+    ].filter(Boolean).join(' ');
+    if (ui.metric === 'band'){
+      const b = bandsOf(c), v = b ? b.band : null;
+      const title = b && v ? `CVR SU→Paid ${fmtPct(b.cvr)} · ${b.band} (${fmt(b.paid,0)} paid / ${fmt(b.su,0)} show up)` : '';
+      return `<td class="${pos}${v ? '' : ' null'}"${title ? ` title="${esc(title)}"` : ''}>${v ? `<span class="bd ${v.toLowerCase()}">${v}</span>` : '–'}</td>`;
+    }
     const v = metricVal(c, ui.metric);
     const txt = v == null ? '–' : ui.metric === 'su' ? fmt(v, 0) : fmtPct(v, 1);
     const cls = [
-      extra,
+      pos,
       toneOf(ui.metric, v),
-      i === 0 || weeks[i-1].month !== weeks[i].month ? 'mstart' : '',
-      weeks[i].key === CUR_WEEK ? 'cw' : '',
       v === 0 && ui.metric === 'su' ? 'zero' : '',
       v == null ? 'null' : ''
     ].filter(Boolean).join(' ');
@@ -405,10 +430,14 @@ function render(){
     h.push(weekRow(w => aggWeek(g.sas, w.key), 'grp'));
     h.push('</tr>');
     g.sas.forEach(s => {
-      const meta = ui.metric === 'su'
-        ? `${fmt(s.total.su,0)} SU`
-        : `${fmt(s.total.su,0)} SU · ${fmtPct(metricVal(s.total, ui.metric))}`;
-      h.push(`<tr><td class="sa-col"><span class="nm">${esc(s.name)}</span><small>${meta}</small></td>`);
+      let meta, metaTitle = '';
+      if (ui.metric === 'su') meta = `${fmt(s.total.su,0)} SU`;
+      else if (ui.metric === 'band'){
+        const b = bandsOf(s.total) || {};
+        meta = `${b.band || '—'} · ${fmtPct(b.cvr)}`;
+        if (b.band) metaTitle = `Band ${b.band} · CVR SU→Paid ${fmtPct(b.cvr)} (${fmt(b.paid,0)} paid / ${fmt(b.su,0)} show up)`;
+      } else meta = `${fmt(s.total.su,0)} SU · ${fmtPct(metricVal(s.total, ui.metric))}`;
+      h.push(`<tr><td class="sa-col"><span class="nm">${esc(s.name)}</span><small${metaTitle ? ` title="${esc(metaTitle)}"` : ''}>${meta}</small></td>`);
       h.push(weekRow(w => s.weeks[w.key] || null, ''));
       h.push('</tr>');
     });
@@ -429,6 +458,14 @@ function renderLegend(){
     return;
   }
   const isCvr = metric === 'cvr';
+  if (metric === 'band'){
+    el.innerHTML = `<span><i class="lg g"></i>P1 · CVR ≥ 45%</span>
+      <span><i class="lg y"></i>P2 · CVR 40–44,9%</span>
+      <span><i class="lg r"></i>P3 · CVR < 40%</span>
+      <span class="muted">P-Band = band dari CVR SU→Paid (total paid ÷ show up) per week, ambang sama dengan Settings Exboard.</span>
+      <span class="muted">Week = ISO Senin–Minggu; bulan = bulan dengan hari terbanyak di week itu.</span>`;
+    return;
+  }
   el.innerHTML = `<span><i class="lg g"></i>${isCvr ? 'CVR ≥ 45%' : 'DP → FP ≥ 80%'}</span>
     <span><i class="lg y"></i>di antara</span>
     <span><i class="lg r"></i>${isCvr ? 'CVR < 35%' : 'DP → FP < 70%'}</span>
