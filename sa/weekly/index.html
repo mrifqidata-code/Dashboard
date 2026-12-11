@@ -134,7 +134,7 @@ DA.mountNav('sa-weekly');
 const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab Register Trial
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
 const MIN_MONTH = '2026-05';                 // awal data Register Trial
-const CACHE_KEY = 'saWeekly.cache.v4';
+const CACHE_KEY = 'saWeekly.cache.v5';
 const UI_KEY = 'saWeekly.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 // Roster SA per center — satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
@@ -271,11 +271,12 @@ function aggregate(rows){
     let s = byName.get(key);
     if (!s){ s = {weeks:new Map(), months:new Map()}; byName.set(key, s); }
 
-    const e = norm(r[2]), n = norm(r[4]), o = norm(r[5]), ad = norm(r[6]);
+    const n = norm(r[4]), o = norm(r[5]);
     const isDp = o === 'regis fee only' || o === 'regist fee only';
     const isFull = o === 'regis + member fee' || o === 'member fee';
-    const show = n === 'true' && ad !== 'cross poll' && e !== '9-12 yo';
-    const paid = (isDp || isFull) && ad !== 'cross poll';
+    // Semua show up dihitung: termasuk 9–12 Yo dan Cross Poll.
+    const show = n === 'true';
+    const paid = isDp || isFull;
     if (!show && !paid) continue;
 
     // Bucket per ISO week (untuk kolom week) dan per bulan tanggal (untuk subtotal bulan).
@@ -494,7 +495,7 @@ function renderLegend(){
   if (metric === 'su'){
     el.innerHTML = `<span>Angka = jumlah show up per week.</span>
       <span class="muted">Kolom <b>Total</b> di akhir tiap bulan = akumulasi bulan itu; kolom <b>TOTAL</b> kanan = akumulasi seluruh periode.</span>
-      <span class="muted">Show up mengikuti 02B: Cross Poll dan 9–12 Yo tidak dihitung.</span>
+      <span class="muted">Show up = semua <b>N = true</b>, termasuk <b>Cross Poll</b> dan <b>9–12 Yo</b>.</span>
       <span class="muted">Week = ISO Senin–Minggu; blok bulan di header memakai bulan dengan hari terbanyak di week itu, sedangkan kolom <b>Total</b> bulan dihitung dari tanggal baris (sama dengan halaman Acquisition/PIP).</span>`;
     return;
   }
@@ -517,7 +518,7 @@ function renderLegend(){
 function renderFoot(n){
   const parts = [];
   if (data) parts.push(`<span>${n} SA ditampilkan · ${monthLabel(MIN_MONTH)}–${monthLabel(CUR_MONTH)} · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
-  parts.push(`<span>Sumber: tab <b>Register Trial</b> di Exboard (SA, show up, tipe paid fee). Nama & center mengikuti roster tetap di halaman ini; baris tanpa nama SA roster tidak dihitung. Angka dihitung ulang setiap kali halaman ditarik.</span>`);
+  parts.push(`<span>Sumber: tab <b>Register Trial</b> di Exboard (SA, show up, tipe paid fee). Show up dihitung semua <b>N = true</b>, termasuk Cross Poll dan 9–12 Yo. Nama & center mengikuti roster tetap di halaman ini; baris tanpa nama SA roster tidak dihitung. Angka dihitung ulang setiap kali halaman ditarik.</span>`);
   $('#foot').innerHTML = parts.join('');
 }
 
