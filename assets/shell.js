@@ -37,7 +37,7 @@ const SA_ROSTER = {
   PML: ['Ratna','Laras','Annisfiah','Diana'],
   BTU: ['Fertika','Putri','Shafa','Ayu'],
   // HIB & TMP hanya aktif bila dicentang di pemilih Area (Area 8).
-  HIB: ['Agung','Mayda','Vina','Gema','Rubina'],
+  HIB: ['Agung','Mayda','Vina','Gema','Rubi'],
   TMP: ['Ety','Fany','Sari','Algi']
 };
 const ICON = {
