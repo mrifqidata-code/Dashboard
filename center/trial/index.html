@@ -78,7 +78,7 @@ function parse(text){
   const head = rows[hi].map(h => R.T(h).toLowerCase());
   const ix = {
     center: head.indexOf('center'),
-    date: head.indexOf('tanggal'),
+    date: head.indexOf('tanggal') >= 0 ? head.indexOf('tanggal') : head.indexOf('date'),
     time: head.indexOf('time'),
     class: head.indexOf('class'),
     age: head.indexOf('age group'),
