@@ -93,8 +93,9 @@ Kalau dibuka lewat claude.ai (artifact), Slot Map (`kelas/`) tetap membaca lewat
 - Class Trial & Source Lead: keduanya membaca tab **New Class Trial** di Exboard (satu baris per peserta; kolom
   tanggal trial, center, age group, jam, Class, Status, * Show Up, * Type of Paid Fee). Baris yang identik persis
   (ekspor ganda di sheet) dihitung sekali. Booking = jumlah baris peserta; Confirmed = Status `Confirmed`;
-  Show up = `* Show Up` TRUE; Paid DP = `Regis Fee only`; Regis Full = `Regis + Member Fee` (termasuk `Member Fee`);
-  Total paid = Paid DP + Regis Full; Show up rate = show up ÷ booking, CVR = total paid ÷ show up.
+  Show up = kolom N (`* Show Up`) TRUE; Paid DP = kolom O (`* Type of Paid Fee`) `Regis Fee Only`;
+  Paid Full = kolom O `Regis + Member Fee` atau `Member Fee`;
+  Total paid = Paid DP + Paid Full; Show up rate = show up ÷ booking, CVR = total paid ÷ show up.
   Sumber lead dari kolom **Class**: Reguler = kelas umur / `Swim` / kosong, Crosspol = `Swim Crosspoll`, Star = `Star`.
   **Class Trial** (`center/trial/`): filter center, age group, jam, sumber lead (bisa dipilih lebih dari satu; minimal
   satu; bawaan Reguler + Star; diingat di perangkat), dan periode. **Source Lead** (`center/source-lead/`): bawaan

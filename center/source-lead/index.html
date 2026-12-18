@@ -60,10 +60,11 @@ function srcName(v){
   return 'Reguler';
 }
 function feeKind(v){
+  // Kolom O tab New Class Trial: 'Regis Fee Only' = Paid DP; 'Regis + Member Fee' / 'Member Fee' = Paid Full
   const s = R.T(v).toLowerCase();
   if (!s) return '';
   if (/^regis(t)? fee only$/.test(s)) return 'dp';
-  if (/member/.test(s)) return 'rf';
+  if (/^(regis \+ )?member fee$/.test(s) || /^regis(t)? fee \+ member( fee)?$/.test(s)) return 'rf';
   return '';
 }
 
@@ -128,12 +129,12 @@ const KEYS = ['bk','cf','su','dp','rf','tp'];
 const sum = list => { const t = {bk:0, cf:0, su:0, dp:0, rf:0, tp:0}; list.forEach(x => KEYS.forEach(k => t[k] += x[k] || 0)); return t; };
 const pct = (a, b) => b ? a / b * 100 : null;
 const cvrTone = v => v==null ? '' : v >= 45 ? 'g' : v < 35 ? 'r' : 'y';
-const HEAD = ['Booking','Confirmed','Show up','Paid DP','Regis Full','Total paid','Show up rate','CVR'];
+const HEAD = ['Booking','Confirmed','Show up','Paid DP','Paid Full','Total paid','Show up rate','CVR'];
 const cells = t => [R.fmt(t.bk,0), R.fmt(t.cf,0), R.fmt(t.su,0), R.fmt(t.dp,0), R.fmt(t.rf,0), R.fmt(t.tp,0), R.fmtPct(pct(t.su, t.bk)), R.fmtPct(pct(t.tp, t.su))];
 const tones = t => ['','','','','','','', cvrTone(pct(t.tp, t.su))];
 const line = (label, t, cls) => ({cls: cls || '', cells: [label].concat(cells(t)), tones: [''].concat(tones(t))});
 
-const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = Trial Date di tab New Class Trial. Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Data dari tab "New Class Trial" di Exboard (satu baris per peserta; baris duplikat persis dihitung sekali). Sumber lead dari kolom Class: Reguler = kelas umur/Swim, Crosspol = Swim Crosspoll, Star = Star. Paid DP = Regis Fee only, Regis Full = Regis + Member Fee (termasuk Member Fee), Total paid = keduanya. Confirmed = Status Confirmed, Show up = * Show Up TRUE. Show up rate = show up ÷ booking, CVR = total paid ÷ show up.'});
+const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = Trial Date di tab New Class Trial. Show up = kolom N (* Show Up) bernilai TRUE. Paid DP = kolom O (* Type of Paid Fee) bernilai Regis Fee Only. Paid Full = kolom O bernilai Regis + Member Fee atau Member Fee. Total paid = Paid DP + Paid Full; CVR = Total paid ÷ Show up. Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Data dari tab "New Class Trial" di Exboard (satu baris per peserta; baris duplikat persis dihitung sekali). Sumber lead dari kolom Class: Reguler = kelas umur/Swim, Crosspol = Swim Crosspoll, Star = Star. Confirmed = Status Confirmed. Show up rate = Show up ÷ Booking.'});
 
 function render(data){
   center = DA.centerChips($('#cChips'), DA.CENTERS, c => { center = c; view.redraw(); });
