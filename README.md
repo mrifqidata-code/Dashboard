@@ -11,7 +11,8 @@ datanya tetap ada di feed, jadi tinggal dicentang lagi kalau perlu. Tombol **Baw
 | Kategori | Sub-menu | Folder | Sumber data |
 |---|---|---|---|
 | **Center** | Rekap Acquisition (harian / mingguan / bulanan; tab Weekly = satu baris per minggu) | `center/` | Feed Rekap Harian, Feed Rekap Bulanan, Feed Rekap Mingguan Area |
-| | Class Trial (booking → confirmed → show up → paid DP / regis full; per center & age group, periode bebas) | `center/trial/` | Feed Class Trial (QUERY atas sheet Class Trial) |
+| | Class Trial (booking → confirmed → show up → paid DP / regis full; per center & age group, periode bebas) | `center/trial/` | Exboard tab **New Class Trial** (gviz CSV; baris identik dihapus otomatis) |
+| | Source Lead (Reguler / Crosspol / Star; per center, age group, tanggal trial) | `center/source-lead/` | Exboard tab **New Class Trial** (sama dengan Class Trial) |
 | | SUNP (show up not paid: alasan belum DP, potential; per center & age group, periode bebas) | `center/sunp/` | Feed SUNP (tab Feed SUNP di Exboard, rumus di `docs/feed-sunp.md`) |
 | | Retention (cohort, status follow-up, tren, alasan churn) | `center/retention/` | Feed Dashboard Tambahan (tab 03) |
 | | Cash & Piutang › Ringkasan (penerimaan, piutang, cash bertahap) | `center/cash/` | Feed Dashboard Tambahan (tab 12) |
@@ -89,14 +90,18 @@ Kalau dibuka lewat claude.ai (artifact), Slot Map (`kelas/`) tetap membaca lewat
   harian, mingguan dan bulanan semuanya dihitung dari tabel itu (Acquisition = FP SD, Revenue dari Revenue Record).
   Sebelum itu: mingguan dari feed mingguan (Acquisition = Paid DP + Paid Full), bulanan dari tab 02 Acquisition
   (hanya Reporting Month yang sedang dipilih di Exboard). Target bulan/minggu berjalan dipro-rata sampai hari ini.
-- Class Trial: feed menjumlahkan sheet Class Trial (satu baris per sesi trial, tanpa data anak) per tanggal trial ×
-  center × age group × jam × **Class**, mulai awal bulan 6 bulan lalu. Filter jam muncul bila feed punya kolom Jam.
-  Sumber lead dibaca dari kolom **Class**: Reguler = `Swim`/`swim`, Crosspol = `Swim Crosspoll`, Star = `Star`.
-  Chip sumber bisa dipilih lebih dari satu (Reguler, Crosspol, Star; minimal satu), bawaannya Reguler + Star, dan
-  pilihan diingat di perangkat. Pemisahan crosspol akurat sejak **7 Sep 2026** (sebelum itu semua trial masuk Reguler).
-  Rumus sel A1 feed: lihat `docs/feed-class-trial.md`. Label umur ditampilkan sebagai Baby (6-17 Mo), Tiny (18-36 Mo),
-  Little (3-5 Yo), Kids (5-8+ Yo), Star (9-12 Yo). Periode cepat (Hari ini … Bulan lalu) dihitung ulang setiap dibuka;
-  tanggal bebas diingat di perangkat. Rentang ≤31 hari dirinci per hari, lebih panjang per bulan.
+- Class Trial & Source Lead: keduanya membaca tab **New Class Trial** di Exboard (satu baris per peserta; kolom
+  tanggal trial, center, age group, jam, Class, Status, * Show Up, * Type of Paid Fee). Baris yang identik persis
+  (ekspor ganda di sheet) dihitung sekali. Booking = jumlah baris peserta; Confirmed = Status `Confirmed`;
+  Show up = `* Show Up` TRUE; Paid DP = `Regis Fee only`; Regis Full = `Regis + Member Fee` (termasuk `Member Fee`);
+  Total paid = Paid DP + Regis Full; Show up rate = show up ÷ booking, CVR = total paid ÷ show up.
+  Sumber lead dari kolom **Class**: Reguler = kelas umur / `Swim` / kosong, Crosspol = `Swim Crosspoll`, Star = `Star`.
+  **Class Trial** (`center/trial/`): filter center, age group, jam, sumber lead (bisa dipilih lebih dari satu; minimal
+  satu; bawaan Reguler + Star; diingat di perangkat), dan periode. **Source Lead** (`center/source-lead/`): bawaan
+  semua sumber; filter center, age group, sumber lead, dan periode; tabel per sumber lead, per center, per age group,
+  matriks center × sumber lead dan age group × sumber lead, serta rincian per tanggal trial (≤31 hari) atau per bulan.
+  Label umur ditampilkan sebagai Baby (6-17 Mo), Tiny (18-36 Mo), Little (3-5 Yo), Kids (5-8+ Yo), Star (9-12 Yo).
+  Periode cepat (Hari ini … Bulan lalu) dihitung ulang setiap dibuka; tanggal bebas diingat di perangkat.
 - SA Retention: tab 03 belum mencatat center tiap SAR, jadi halaman itu selalu menampilkan semua center.
 - Cash Bertahap: murid dihitung lunas bila LUNAS di CB Tracker atau kurang bayarnya (Total Tagihan − Total Dibayar)
   di bawah Rp 300.000 (diskon). Jatuh tempo = 30 hari setelah bayar terakhir (kolom Jatuh Tempo Berikut CB Tracker);
