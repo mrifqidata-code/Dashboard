@@ -52,6 +52,7 @@ const NAV = [
     {id:'center', label:'Rekap Acquisition', href:'center/'},
     {id:'center-trial', label:'Class Trial', href:'center/trial/'},
     {id:'center-sunp', label:'SUNP', href:'center/sunp/'},
+    {id:'center-source-lead', label:'Source Lead', href:'center/source-lead/'},
     {id:'center-retention', label:'Retention', href:'center/retention/'},
     {id:'center-cash', label:'Cash & Piutang', href:'center/cash/', tabs:[
       {id:'center-cash', label:'Ringkasan', href:'center/cash/'},

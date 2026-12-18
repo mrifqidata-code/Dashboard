@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Source Lead · Center</title>
+<meta name="description" content="Breakdown sumber lead (Reguler / Crosspol / Star) dari tab New Class Trial di Exboard.">	
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../../assets/shell.css">
+<link rel="stylesheet" href="../../assets/report.css">
+<link rel="stylesheet" href="../../assets/brand.css">
+</head>
+<body class="cat-center">
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="logo" aria-hidden="true"><img src="../../assets/sparks-mark.png" alt="" width="34" height="34"></div>
+    <div class="brand">
+      <h1>Source Lead</h1>
+      <p id="sub">Center</p>
+    </div>
+    <div class="right">
+      <span class="sync" id="status">Memuat…</span>
+      <button class="btn icon" id="pullBtn" type="button" aria-label="Tarik ulang data"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="cbar" id="cChips"></div>
+  <div class="cbar" id="sChips" hidden></div>
+  <div class="notice" id="errBox" hidden></div>
+  <div id="view"><div class="skel"></div><div class="skel"></div></div>
+  <div class="foot" id="foot"></div>
+</main>
+<script src="../../assets/shell.js"></script>
+<script src="../../assets/report.js"></script>
+<script>
+(function(){
+'use strict';
+const R = DA.report, {esc} = DA;
+const $ = s => document.querySelector(s);
+DA.mountNav('center-source-lead');
+const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.sourceLead.v1', sheet:'New Class Trial'};
+const SRC_NAMES = ['Reguler', 'Crosspol', 'Star'];
+const SRC_DEFAULT = SRC_NAMES.slice();
+const P = R.period('dashboardApp.sourceLeadRange', () => view.redraw());
+let center = DA.center.get(), srcSel = SRC_DEFAULT.slice();
+$('#cChips').insertAdjacentHTML('afterend', '<div class="cbar" id="sChips" hidden></div>');
+
+function srcName(v){
+  const s = R.T(v).toLowerCase();
+  if (/cross ?poll/.test(s)) return 'Crosspol';
+  if (/^star$/.test(s)) return 'Star';
+  return 'Reguler';
+}
+
+function parse(text){
+  const rows = DA.parseCSV(text), first = R.T((rows[0] || [])[0]);
+  if (/^#REF/i.test(first)) return 'ref';
+  const hi = rows.findIndex(r => {
+    const rr = r.map(x => R.T(x).toLowerCase());
+    return rr.some(x => /tanggal|date/.test(x)) && rr.some(x => /center/.test(x));
+  });
+  if (hi < 0) return '!<b>Isi feed tidak dikenali.</b> Baris judul (Tanggal, Center, …) tidak ditemukan.';
+  const head = rows[hi].map(h => R.T(h).toLowerCase());
+  const ix = {
+    center: head.indexOf('center'),
+    date: head.indexOf('tanggal') >= 0 ? head.indexOf('tanggal') : head.indexOf('date'),
+    time: head.indexOf('time'),
+    class: head.indexOf('class'),
+    age: head.indexOf('age group'),
+    showup: head.indexOf('* show up'),
+    paidfee: head.indexOf('* type of paid fee')
+  };
+  if (ix.center < 0 || ix.date < 0) return '!<b>Kolom Center/Tanggal tidak ditemukan di tab New Class Trial.</b>';
+  const sessions = [];
+  for (const r of rows.slice(hi + 1)){
+    const d = R.toIso(r[ix.date]); if (!d) continue;
+    const c = R.T(r[ix.center]).toUpperCase(); if (!DA.CENTERS.includes(c)) continue;
+    sessions.push({
+      d, c, s: srcName(r[ix.class]),
+      su: R.T(r[ix.showup]).toUpperCase() === 'TRUE',
+      fee: R.T(r[ix.paidfee]).toLowerCase()
+    });
+  }
+  return {sessions};
+}
+
+function selectedSources(){
+  const v = DA.lsGet('dashboardApp.sourceLeadSrc');
+  if (!Array.isArray(v)) return SRC_DEFAULT.slice();
+  const sel = SRC_NAMES.filter(n => v.includes(n));
+  return sel.length ? sel : SRC_DEFAULT.slice();
+}
+function sourceChips(el, onChange){
+  let sel = selectedSources();
+  el.className = 'cbar cchips'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Pilih sumber lead');
+  el.innerHTML = SRC_NAMES.map(n => `<button type="button" class="cchip" data-v="${n}" aria-pressed="${sel.includes(n)}">${n}</button>`).join('');
+  el.onclick = e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    const n = b.dataset.v, on = sel.includes(n);
+    if (on && sel.length === 1) return;
+    sel = on ? sel.filter(x => x !== n) : SRC_NAMES.filter(x => x === n || sel.includes(x));
+    DA.lsSet('dashboardApp.sourceLeadSrc', sel);
+    draw();
+  };
+  return sel;
+}
+
+const cvrTone = v => v==null ? '' : v >= 45 ? 'g' : v < 35 ? 'r' : 'y';
+
+const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = tanggal kelas trial (Trial Date di sheet New Class Trial). Sumber lead dari kolom Class: Reguler = Swim, Crosspol = Swim Crosspoll, Star = Star. Data dari tab "New Class Trial" di Exboard (per peserta, diagregasi per sumber lead di aplikasi).'});
+
+function render(data){
+  center = DA.centerChips($('#cChips'), DA.CENTERS, c => { center = c; draw(); });
+  srcSel = sourceChips($('#sChips'), () => draw());
+  const sessions = data.sessions.filter(s =>
+    s.d >= P.from && s.d <= P.to &&
+    (center === 'ALL' || s.c === center) &&
+    srcSel.includes(s.s)
+  );
+  const bySource = {};
+  SRC_NAMES.forEach(s => { bySource[s] = {bk:0, su:0, dp:0, rf:0, tp:0}; });
+  sessions.forEach(s => {
+    const a = bySource[s.s];
+    a.bk++;
+    if (s.su) a.su++;
+    if (s.fee === 'regis fee only') a.dp++;
+    if (s.fee === 'regis + member fee' || s.fee === 'member fee') a.rf++;
+    a.tp = a.dp + a.rf;
+  });
+  const kpis = `<div class="kpis kpis3">
+    ${SRC_NAMES.filter(s => srcSel.includes(s)).map(s => {
+      const a = bySource[s];
+      const cvr = a.su > 0 ? a.tp / a.su * 100 : null;
+      return R.kpi(s, R.fmt(a.su,0), `Show up ${R.fmt(a.su,0)} · Paid ${R.fmt(a.tp,0)} · CVR ${R.fmtPct(cvr)}`);
+    }).join('')}
+  </div>`;
+  const rows = SRC_NAMES.filter(s => srcSel.includes(s)).map(s => {
+    const a = bySource[s];
+    const cvr = a.su > 0 ? a.tp / a.su * 100 : null;
+    return {cells: [s, R.fmt(a.bk,0), R.fmt(a.su,0), R.fmt(a.dp,0), R.fmt(a.rf,0), R.fmt(a.tp,0), R.fmtPct(cvr)], tones: ['','','','','','', cvrTone(cvr)]};
+  });
+  const tot = {bk:0, su:0, dp:0, rf:0, tp:0};
+  srcSel.forEach(s => { const a = bySource[s]; tot.bk+=a.bk; tot.su+=a.su; tot.dp+=a.dp; tot.rf+=a.rf; tot.tp+=a.tp; });
+  const totCVR = tot.su > 0 ? tot.tp / tot.su * 100 : null;
+  rows.push({cls:'tot', cells: ['TOTAL', R.fmt(tot.bk,0), R.fmt(tot.su,0), R.fmt(tot.dp,0), R.fmt(tot.rf,0), R.fmt(tot.tp,0), R.fmtPct(totCVR)], tones: ['','','','','','','']});
+  const tbl = R.tbl(['Sumber Lead','Booking','Show up','Paid DP','Regis Full','Total paid','CVR'], rows);
+  $('#view').innerHTML = `${kpis}${tbl}`;
+}
+
+draw();
+})();
+</script>
+</body>
+</html>
