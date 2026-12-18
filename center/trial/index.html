@@ -70,7 +70,10 @@ function srcName(v){
 function parse(text){
   const rows = DA.parseCSV(text), first = R.T((rows[0] || [])[0]);
   if (/^#REF/i.test(first)) return 'ref';
-  const hi = rows.findIndex(r => /tanggal/i.test(R.T(r[0])) && /center/i.test(R.T(r[1])));
+  const hi = rows.findIndex(r => {
+    const rr = r.map(x => R.T(x).toLowerCase());
+    return rr.some(x => /tanggal|date/.test(x)) && rr.some(x => /center/.test(x));
+  });
   if (hi < 0) return first.startsWith('#') ? `!<b>Rumus di feed error (${esc(first)}).</b> Buka feed-nya dan arahkan kursor ke sel A1 untuk melihat pesannya.` : '!<b>Isi feed tidak dikenali.</b> Baris judul (Tanggal, Center, …) tidak ditemukan.';
   const head = rows[hi].map(h => R.T(h).toLowerCase());
   const ix = {
