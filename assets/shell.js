@@ -105,11 +105,17 @@ function sheetNum(s){
 }
 // Sheet yang dibagikan "siapa saja yang punya link" bisa dibaca langsung dari browser.
 // export?format=csv membaca nilai apa adanya; gviz cadangan bila export diblokir.
-async function fetchPublicCsv(id){
-  const urls = [
-    `https://docs.google.com/spreadsheets/d/${id}/export?format=csv`,
-    `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv`
-  ];
+async function fetchPublicCsv(id, sheet){
+  const sheetParam = sheet ? '&sheet=' + encodeURIComponent(sheet) : '';
+  const urls = sheet
+    ? [
+        `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv${sheetParam}`,
+        `https://docs.google.com/spreadsheets/d/${id}/export?format=csv`
+      ]
+    : [
+        `https://docs.google.com/spreadsheets/d/${id}/export?format=csv`,
+        `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv`
+      ];
   let lastErr = null;
   for (const u of urls){
     try {

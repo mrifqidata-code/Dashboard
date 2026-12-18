@@ -229,7 +229,7 @@ function start(page){
     if (pulling) return;
     pulling = true; $('#pullBtn').disabled = true; $('#pullBtn').classList.add('spin'); setStatus('busy', 'Menarik data…');
     try {
-      const text = await fetchPublicCsv(FEED.id), now = Date.now(), st = load(text, now);
+      const text = await fetchPublicCsv(FEED.id, FEED.sheet), now = Date.now(), st = load(text, now);
       if (st==='ok'){ lsSet(FEED.cache, {text, pulledAt: now}); setStatus('ok', 'Tersinkron · ' + fmtTime(now)); showErr(''); }
       else {
         setStatus('err', 'Feed belum siap');
