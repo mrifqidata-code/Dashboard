@@ -50,7 +50,7 @@
 const R = DA.report, {esc} = DA;
 const $ = s => document.querySelector(s);
 DA.mountNav('center-trial');
-const FEED = {id:'1rf4XebE5DbRaHBKwoOnyy9wdbEMrctLgc3VYjXrxezw', name:'Feed Class Trial (dari Exboard)', cache:'dashboardApp.trial.v2'};
+const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.trial.v3', sheet:'New Class Trial'};
 const AGE_KEY = 'dashboardApp.trialAge', TIME_KEY = 'dashboardApp.trialTime', SRC_KEY = 'dashboardApp.trialSource';
 // Sumber lead = kolom Class di sheet Class Trial; bisa dipilih lebih dari satu.
 const SRC_NAMES = ['Reguler', 'Crosspol', 'Star'];
@@ -59,28 +59,50 @@ const P = R.period('dashboardApp.trialRange', () => view.redraw());
 $('#cChips').insertAdjacentHTML('afterend', '<div class="cbar" id="sChips" hidden></div><div class="cbar" id="aChips"></div><div class="cbar" id="tChips" hidden></div>');
 let center = DA.center.get(), age = 'ALL', time = 'ALL', srcSel = SRC_DEFAULT.slice();
 
-// Feed: QUERY atas sheet Class Trial (per sesi) → satu baris per tanggal trial × center × age group × jam
-// Kolom "Class" (Swim / Swim Crosspoll / Star) menentukan sumber lead tiap baris.
+// Feed: tab 'New Class Trial' di Exboard (satu baris per peserta). Baris duplikat persis dihitung sekali.
+// Kolom "Class" menentukan sumber lead: Swim Crosspoll = Crosspol, Star = Star, lainnya (kelas umur / Swim / kosong) = Reguler.
 function srcName(v){
   const s = R.T(v).toLowerCase();
   if (/cross ?poll/.test(s)) return 'Crosspol';
   if (/^star$/.test(s)) return 'Star';
-  return 'Reguler';   // "Swim", "swim", atau sel kosong
+  return 'Reguler';
+}
+function feeKind(v){
+  const s = R.T(v).toLowerCase();
+  if (!s) return '';
+  if (/^regis(t)? fee only$/.test(s)) return 'dp';
+  if (/member/.test(s)) return 'rf';
+  return '';
 }
 function parse(text){
   const rows = DA.parseCSV(text), first = R.T((rows[0] || [])[0]);
   if (/^#REF/i.test(first)) return 'ref';
-  const hi = rows.findIndex(r => /tanggal/i.test(R.T(r[0])) && /center/i.test(R.T(r[1])));
-  if (hi < 0) return first.startsWith('#') ? `!<b>Rumus di feed error (${esc(first)}).</b> Buka feed-nya dan arahkan kursor ke sel A1 untuk melihat pesannya.` : '!<b>Isi feed tidak dikenali.</b> Baris judul (Tanggal, Center, …) tidak ditemukan.';
-  const head = rows[hi].map(h => R.T(h).toLowerCase()), col = n => head.indexOf(n);
-  const ix = {cl: col('class'), a: col('age group'), t: col('jam'), bk: col('booking'), cf: col('confirmed'), su: col('show up'), dp: col('paid dp'), rf: col('regis full'), tp: col('total paid')};
-  if (ix.cl < 0) return `!<b>Feed belum punya kolom Class.</b> Sumber Reguler / Crosspol / Star baru bisa dipisah kalau feed ikut menarik kolom Class dari sheet Class Trial. Tempel rumus baru di sel A1 <a href="https://docs.google.com/spreadsheets/d/${FEED.id}/edit" target="_blank" rel="noopener">${esc(FEED.name)}</a>.`;
-  const out = [];
-  for (const r of rows.slice(hi+1)){
-    const d = R.toIso(r[0]); if (!d) continue;
-    const c = R.T(r[1]).toUpperCase(); if (!DA.CENTERS.includes(c)) continue;
-    const v = k => ix[k] >= 0 ? (R.num(r[ix[k]]) || 0) : 0;
-    out.push({d, c, s: srcName(r[ix.cl]), a: R.ageName(r[ix.a]), t: ix.t >= 0 ? R.toTime(r[ix.t]) : '', bk: v('bk'), cf: v('cf'), su: v('su'), dp: v('dp'), rf: v('rf'), tp: v('tp')});
+  const head = (rows[0] || []).map(h => R.T(h).toLowerCase());
+  const col = (...names) => { for (const n of names){ const j = head.indexOf(n); if (j >= 0) return j; } return -1; };
+  const ix = {c: col('center'), d: col('date','tanggal'), t: col('time','jam'), cl: col('class'), a: col('age group'), st: col('status'), su: col('* show up'), fee: col('* type of paid fee')};
+  if (ix.c < 0 || ix.d < 0) return '!<b>Kolom Center/Tanggal tidak ditemukan di tab New Class Trial.</b>';
+  const out = [], seen = new Set();
+  for (const r of rows.slice(1)){
+    const cells = r.map(x => R.T(x));
+    if (!cells.some(Boolean)) continue;
+    const k = cells.join('\u0001');
+    if (seen.has(k)) continue;   // ekspor ganda di sheet: baris identik cukup dihitung sekali
+    seen.add(k);
+    const d = R.toIso(r[ix.d]); if (!d) continue;
+    const c = R.T(r[ix.c]).toUpperCase(); if (!DA.CENTERS.includes(c)) continue;
+    const fee = feeKind(ix.fee >= 0 ? r[ix.fee] : '');
+    out.push({
+      d, c,
+      s: srcName(ix.cl >= 0 ? r[ix.cl] : ''),
+      a: R.ageName(ix.a >= 0 ? r[ix.a] : ''),
+      t: ix.t >= 0 ? R.toTime(r[ix.t]) : '',
+      bk: 1,
+      cf: ix.st >= 0 && R.T(r[ix.st]).toLowerCase() === 'confirmed' ? 1 : 0,
+      su: ix.su >= 0 && R.T(r[ix.su]).toUpperCase() === 'TRUE' ? 1 : 0,
+      dp: fee === 'dp' ? 1 : 0,
+      rf: fee === 'rf' ? 1 : 0,
+      tp: fee ? 1 : 0
+    });
   }
   return {ct: out};
 }
@@ -118,7 +140,7 @@ const cells = t => [R.fmt(t.bk,0), R.fmt(t.cf,0), R.fmt(t.su,0), R.fmt(t.dp,0), 
 const tones = t => ['','','','','','','', cvrTone(pct(t.tp, t.su))];   // warna hanya di kolom CVR
 const line = (label, t, cls) => ({cls: cls || '', cells: [label].concat(cells(t)), tones: [''].concat(tones(t))});
 
-const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = tanggal kelas trial (Trial Date di sheet Class Trial). Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Paid DP = # Regis, Regis Full = # Regis + Full. Show up rate = show up ÷ booking, CVR = total paid ÷ show up. Sumber diambil dari kolom Class: Reguler = Swim/swim, Crosspol = Swim Crosspoll, Star = Star. Pemisahan crosspol tersedia sejak 7 Sep 2026; sebelum itu semua trial masuk Reguler.'});
+const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = Trial Date di tab New Class Trial. Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Data dari tab "New Class Trial" di Exboard (satu baris per peserta; baris duplikat persis dihitung sekali). Sumber lead dari kolom Class: Reguler = kelas umur/Swim, Crosspol = Swim Crosspoll, Star = Star. Paid DP = Regis Fee only, Regis Full = Regis + Member Fee (termasuk Member Fee). Confirmed = Status Confirmed, Show up = * Show Up TRUE. Show up rate = show up ÷ booking, CVR = total paid ÷ show up.'});
 
 function render(data){
   center = DA.centerChips($('#cChips'), DA.CENTERS, c => { center = c; view.redraw(); });

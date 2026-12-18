@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Source Lead · Center</title>
-<meta name="description" content="Breakdown sumber lead (Reguler / Crosspol / Star) dari tab New Class Trial di Exboard.">	
+<meta name="description" content="Breakdown sumber lead (Reguler / Crosspol / Star) dari tab New Class Trial di Exboard.">
 <link rel="manifest" href="../../manifest.webmanifest">
 <link rel="icon" href="../../icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
@@ -32,6 +32,7 @@
 <main class="wrap">
   <div class="cbar" id="cChips"></div>
   <div class="cbar" id="sChips" hidden></div>
+  <div class="cbar" id="aChips"></div>
   <div class="notice" id="errBox" hidden></div>
   <div id="view"><div class="skel"></div><div class="skel"></div></div>
   <div class="foot" id="foot"></div>
@@ -44,116 +45,168 @@
 const R = DA.report, {esc} = DA;
 const $ = s => document.querySelector(s);
 DA.mountNav('center-source-lead');
-const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.sourceLead.v1', sheet:'New Class Trial'};
+const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.sourceLead.v2', sheet:'New Class Trial'};
+const AGE_KEY = 'dashboardApp.sourceLeadAge', SRC_KEY = 'dashboardApp.sourceLeadSrc';
 const SRC_NAMES = ['Reguler', 'Crosspol', 'Star'];
 const SRC_DEFAULT = SRC_NAMES.slice();
 const P = R.period('dashboardApp.sourceLeadRange', () => view.redraw());
-let center = DA.center.get(), srcSel = SRC_DEFAULT.slice();
-$('#cChips').insertAdjacentHTML('afterend', '<div class="cbar" id="sChips" hidden></div>');
+let center = DA.center.get(), age = 'ALL', srcSel = SRC_DEFAULT.slice();
 
+// Sumber lead dari kolom Class: Swim Crosspoll = Crosspol, Star = Star, lainnya (kelas umur / Swim / kosong) = Reguler.
 function srcName(v){
   const s = R.T(v).toLowerCase();
   if (/cross ?poll/.test(s)) return 'Crosspol';
   if (/^star$/.test(s)) return 'Star';
   return 'Reguler';
 }
+function feeKind(v){
+  const s = R.T(v).toLowerCase();
+  if (!s) return '';
+  if (/^regis(t)? fee only$/.test(s)) return 'dp';
+  if (/member/.test(s)) return 'rf';
+  return '';
+}
 
 function parse(text){
   const rows = DA.parseCSV(text), first = R.T((rows[0] || [])[0]);
   if (/^#REF/i.test(first)) return 'ref';
-  const hi = rows.findIndex(r => {
-    const rr = r.map(x => R.T(x).toLowerCase());
-    return rr.some(x => /tanggal|date/.test(x)) && rr.some(x => /center/.test(x));
-  });
-  if (hi < 0) return '!<b>Isi feed tidak dikenali.</b> Baris judul (Tanggal, Center, …) tidak ditemukan.';
-  const head = rows[hi].map(h => R.T(h).toLowerCase());
-  const ix = {
-    center: head.indexOf('center'),
-    date: head.indexOf('tanggal') >= 0 ? head.indexOf('tanggal') : head.indexOf('date'),
-    time: head.indexOf('time'),
-    class: head.indexOf('class'),
-    age: head.indexOf('age group'),
-    showup: head.indexOf('* show up'),
-    paidfee: head.indexOf('* type of paid fee')
-  };
-  if (ix.center < 0 || ix.date < 0) return '!<b>Kolom Center/Tanggal tidak ditemukan di tab New Class Trial.</b>';
-  const sessions = [];
-  for (const r of rows.slice(hi + 1)){
-    const d = R.toIso(r[ix.date]); if (!d) continue;
-    const c = R.T(r[ix.center]).toUpperCase(); if (!DA.CENTERS.includes(c)) continue;
-    sessions.push({
-      d, c, s: srcName(r[ix.class]),
-      su: R.T(r[ix.showup]).toUpperCase() === 'TRUE',
-      fee: R.T(r[ix.paidfee]).toLowerCase()
+  const head = (rows[0] || []).map(h => R.T(h).toLowerCase());
+  const col = (...names) => { for (const n of names){ const j = head.indexOf(n); if (j >= 0) return j; } return -1; };
+  const ix = {c: col('center'), d: col('date','tanggal'), t: col('time','jam'), cl: col('class'), a: col('age group'), st: col('status'), su: col('* show up'), fee: col('* type of paid fee')};
+  if (ix.c < 0 || ix.d < 0) return '!<b>Kolom Center/Tanggal tidak ditemukan di tab New Class Trial.</b>';
+  const out = [], seen = new Set();
+  for (const r of rows.slice(1)){
+    const cells = r.map(x => R.T(x));
+    if (!cells.some(Boolean)) continue;
+    const k = cells.join('\u0001');
+    if (seen.has(k)) continue;   // ekspor ganda di sheet: baris identik cukup dihitung sekali
+    seen.add(k);
+    const d = R.toIso(r[ix.d]); if (!d) continue;
+    const c = R.T(r[ix.c]).toUpperCase(); if (!DA.CENTERS.includes(c)) continue;
+    const fee = feeKind(ix.fee >= 0 ? r[ix.fee] : '');
+    out.push({
+      d, c,
+      s: srcName(ix.cl >= 0 ? r[ix.cl] : ''),
+      a: R.ageName(ix.a >= 0 ? r[ix.a] : ''),
+      t: ix.t >= 0 ? R.toTime(r[ix.t]) : '',
+      bk: 1,
+      cf: ix.st >= 0 && R.T(r[ix.st]).toLowerCase() === 'confirmed' ? 1 : 0,
+      su: ix.su >= 0 && R.T(r[ix.su]).toUpperCase() === 'TRUE' ? 1 : 0,
+      dp: fee === 'dp' ? 1 : 0,
+      rf: fee === 'rf' ? 1 : 0,
+      tp: fee ? 1 : 0
     });
   }
-  return {sessions};
+  return {ct: out};
 }
 
+// Chip sumber lead: bisa dipilih lebih dari satu (paling sedikit satu tetap aktif).
 function selectedSources(){
-  const v = DA.lsGet('dashboardApp.sourceLeadSrc');
+  const v = DA.lsGet(SRC_KEY);
   if (!Array.isArray(v)) return SRC_DEFAULT.slice();
   const sel = SRC_NAMES.filter(n => v.includes(n));
   return sel.length ? sel : SRC_DEFAULT.slice();
 }
 function sourceChips(el, onChange){
   let sel = selectedSources();
+  el.hidden = false;
   el.className = 'cbar cchips'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Pilih sumber lead');
-  el.innerHTML = SRC_NAMES.map(n => `<button type="button" class="cchip" data-v="${n}" aria-pressed="${sel.includes(n)}">${n}</button>`).join('');
+  const paint = () => { el.innerHTML = SRC_NAMES.map(n => `<button type="button" class="cchip" data-v="${n}" aria-pressed="${sel.includes(n)}">${n}</button>`).join(''); };
+  paint();
   el.onclick = e => {
     const b = e.target.closest('[data-v]'); if (!b) return;
     const n = b.dataset.v, on = sel.includes(n);
     if (on && sel.length === 1) return;
     sel = on ? sel.filter(x => x !== n) : SRC_NAMES.filter(x => x === n || sel.includes(x));
-    DA.lsSet('dashboardApp.sourceLeadSrc', sel);
-    draw();
+    DA.lsSet(SRC_KEY, sel);
+    paint(); onChange(sel);
   };
   return sel;
 }
 
+const KEYS = ['bk','cf','su','dp','rf','tp'];
+const sum = list => { const t = {bk:0, cf:0, su:0, dp:0, rf:0, tp:0}; list.forEach(x => KEYS.forEach(k => t[k] += x[k] || 0)); return t; };
+const pct = (a, b) => b ? a / b * 100 : null;
 const cvrTone = v => v==null ? '' : v >= 45 ? 'g' : v < 35 ? 'r' : 'y';
+const HEAD = ['Booking','Confirmed','Show up','Paid DP','Regis Full','Total paid','Show up rate','CVR'];
+const cells = t => [R.fmt(t.bk,0), R.fmt(t.cf,0), R.fmt(t.su,0), R.fmt(t.dp,0), R.fmt(t.rf,0), R.fmt(t.tp,0), R.fmtPct(pct(t.su, t.bk)), R.fmtPct(pct(t.tp, t.su))];
+const tones = t => ['','','','','','','', cvrTone(pct(t.tp, t.su))];
+const line = (label, t, cls) => ({cls: cls || '', cells: [label].concat(cells(t)), tones: [''].concat(tones(t))});
 
-const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = tanggal kelas trial (Trial Date di sheet New Class Trial). Sumber lead dari kolom Class: Reguler = Swim, Crosspol = Swim Crosspoll, Star = Star. Data dari tab "New Class Trial" di Exboard (per peserta, diagregasi per sumber lead di aplikasi).'});
+const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = Trial Date di tab New Class Trial. Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Data dari tab "New Class Trial" di Exboard (satu baris per peserta; baris duplikat persis dihitung sekali). Sumber lead dari kolom Class: Reguler = kelas umur/Swim, Crosspol = Swim Crosspoll, Star = Star. Paid DP = Regis Fee only, Regis Full = Regis + Member Fee (termasuk Member Fee), Total paid = keduanya. Confirmed = Status Confirmed, Show up = * Show Up TRUE. Show up rate = show up ÷ booking, CVR = total paid ÷ show up.'});
 
 function render(data){
-  center = DA.centerChips($('#cChips'), DA.CENTERS, c => { center = c; draw(); });
-  srcSel = sourceChips($('#sChips'), () => draw());
-  const sessions = data.sessions.filter(s =>
-    s.d >= P.from && s.d <= P.to &&
-    (center === 'ALL' || s.c === center) &&
-    srcSel.includes(s.s)
-  );
-  const bySource = {};
-  SRC_NAMES.forEach(s => { bySource[s] = {bk:0, su:0, dp:0, rf:0, tp:0}; });
-  sessions.forEach(s => {
-    const a = bySource[s.s];
-    a.bk++;
-    if (s.su) a.su++;
-    if (s.fee === 'regis fee only') a.dp++;
-    if (s.fee === 'regis + member fee' || s.fee === 'member fee') a.rf++;
-    a.tp = a.dp + a.rf;
-  });
-  const kpis = `<div class="kpis kpis3">
-    ${SRC_NAMES.filter(s => srcSel.includes(s)).map(s => {
-      const a = bySource[s];
-      const cvr = a.su > 0 ? a.tp / a.su * 100 : null;
-      return R.kpi(s, R.fmt(a.su,0), `Show up ${R.fmt(a.su,0)} · Paid ${R.fmt(a.tp,0)} · CVR ${R.fmtPct(cvr)}`);
+  center = DA.centerChips($('#cChips'), DA.CENTERS, c => { center = c; view.redraw(); });
+  srcSel = sourceChips($('#sChips'), () => view.redraw());
+  const all = data.ct;
+  const srcAll = all.filter(x => srcSel.includes(x.s));
+  const ages = [...new Set(srcAll.map(x => x.a))].sort(R.ageSort);
+  age = R.ageChips($('#aChips'), ages, AGE_KEY, () => view.redraw());
+  const dates = all.map(x => x.d).sort();
+  P.bounds(dates);
+  const inRange = all.filter(x => x.d >= P.from && x.d <= P.to && srcSel.includes(x.s));
+  const fC = x => center === 'ALL' || x.c === center, fA = x => age === 'ALL' || x.a === age;
+  const inScope = inRange.filter(x => fC(x) && fA(x));
+  const srcLabel = srcSel.length === SRC_NAMES.length ? 'semua sumber' : srcSel.map(n => n.toLowerCase()).join(' + ');
+  const scopeLabel = [center === 'ALL' ? 'Semua center' : center, age === 'ALL' ? '' : age, srcLabel].filter(Boolean).join(' · ');
+  $('#sub').textContent = `${P.label()} · ${scopeLabel}`;
+  if (!inScope.length){
+    const span = dates.length ? ` Data tersedia ${R.niceDate(dates[0])} – ${R.niceDate(dates[dates.length-1])}.` : '';
+    return R.empty('Belum ada data source lead', `Tidak ada baris trial ${esc(scopeLabel.toLowerCase())} pada ${esc(P.label())}.${span}`);
+  }
+  const tot = sum(inScope);
+  let html = `<div class="kpis kpis3">
+    ${srcSel.map(s => {
+      const t = sum(inScope.filter(x => x.s === s));
+      return R.kpi(s, R.fmt(t.su,0), `Paid ${R.fmt(t.tp,0)} · CVR ${R.fmtPct(pct(t.tp, t.su))} · ${R.fmt(t.bk,0)} booking`);
     }).join('')}
   </div>`;
-  const rows = SRC_NAMES.filter(s => srcSel.includes(s)).map(s => {
-    const a = bySource[s];
-    const cvr = a.su > 0 ? a.tp / a.su * 100 : null;
-    return {cells: [s, R.fmt(a.bk,0), R.fmt(a.su,0), R.fmt(a.dp,0), R.fmt(a.rf,0), R.fmt(a.tp,0), R.fmtPct(cvr)], tones: ['','','','','','', cvrTone(cvr)]};
-  });
-  const tot = {bk:0, su:0, dp:0, rf:0, tp:0};
-  srcSel.forEach(s => { const a = bySource[s]; tot.bk+=a.bk; tot.su+=a.su; tot.dp+=a.dp; tot.rf+=a.rf; tot.tp+=a.tp; });
-  const totCVR = tot.su > 0 ? tot.tp / tot.su * 100 : null;
-  rows.push({cls:'tot', cells: ['TOTAL', R.fmt(tot.bk,0), R.fmt(tot.su,0), R.fmt(tot.dp,0), R.fmt(tot.rf,0), R.fmt(tot.tp,0), R.fmtPct(totCVR)], tones: ['','','','','','','']});
-  const tbl = R.tbl(['Sumber Lead','Booking','Show up','Paid DP','Regis Full','Total paid','CVR'], rows);
-  $('#view').innerHTML = `${kpis}${tbl}`;
-}
 
-draw();
+  const srcRows = srcSel.map(s => line(s, sum(inScope.filter(x => x.s === s))));
+  srcRows.push(line('TOTAL', tot, 'tot'));
+  html += `<div class="sec-head"><h2>Per sumber lead</h2><span class="note" style="margin:0">${esc(scopeLabel)}</span></div>` +
+    R.tbl(['Sumber lead'].concat(HEAD), srcRows);
+
+  if (center === 'ALL'){
+    const base = inRange.filter(fA);
+    html += `<div class="sec-head"><h2>Per center</h2><span class="note" style="margin:0">${esc([age === 'ALL' ? '' : age, srcLabel].filter(Boolean).join(' · '))}</span></div>` +
+      R.tbl(['Center'].concat(HEAD), DA.CENTERS.map(c => line(c, sum(base.filter(x => x.c === c)))).concat([line('TOTAL', sum(base), 'tot')]));
+  }
+  if (age === 'ALL'){
+    const base = inRange.filter(fC);
+    const ageRows = ages.map(a => ({a, t: sum(base.filter(x => x.a === a))}))
+      .filter(r => r.t.bk || r.t.su || r.t.tp)
+      .map(r => line(esc(r.a), r.t));
+    ageRows.push(line('TOTAL', sum(base), 'tot'));
+    html += `<div class="sec-head"><h2>Per age group</h2><span class="note" style="margin:0">${esc([center === 'ALL' ? 'Semua center' : center, srcLabel].filter(Boolean).join(' · '))}</span></div>` +
+      R.tbl(['Age group'].concat(HEAD), ageRows);
+  }
+
+  const cell = l => { const s = sum(l); return (s.su || s.tp) ? `${R.fmt(s.tp,0)}<small class="muted"> / ${R.fmt(s.su,0)}</small>` : '–'; };
+  const matrix = (label, keys, rowOf, title, note) => {
+    const rows = keys.concat(['TOTAL']).map(k => {
+      const list = k === 'TOTAL' ? inScope : inScope.filter(x => rowOf(x) === k);
+      return {cls: k === 'TOTAL' ? 'tot' : '', cells: [esc(k)].concat(srcSel.map(s => cell(list.filter(x => x.s === s))), [cell(list)])};
+    });
+    return `<div class="sec-head"><h2>${esc(title)}</h2><span class="note" style="margin:0">paid / show up${note ? ' · ' + esc(note) : ''}</span></div>` +
+      R.tbl([label].concat(srcSel, ['Total']), rows);
+  };
+  if (center === 'ALL'){
+    html += matrix('Center', DA.CENTERS, x => x.c, 'Center × sumber lead', [age === 'ALL' ? '' : age, srcLabel].filter(Boolean).join(' · '));
+  }
+  if (age === 'ALL'){
+    html += matrix('Age group', ages, x => x.a, 'Age group × sumber lead', [center === 'ALL' ? '' : center, srcLabel].filter(Boolean).join(' · '));
+  }
+
+  // Rincian waktu: per tanggal trial bila ≤ 31 hari, selain itu per bulan
+  const byMonth = P.days() > 31, keyOf = x => byMonth ? x.d.slice(0,7) : x.d;
+  const keys = [...new Set(inScope.map(keyOf))].sort().reverse();
+  const lab = byMonth ? R.monthLabel : R.dayLabel;
+  html += `<div class="sec-head"><h2>${byMonth ? 'Per bulan' : 'Per tanggal trial'}</h2><span class="note" style="margin:0">${esc(scopeLabel)}</span></div>` +
+    R.tbl([byMonth ? 'Bulan' : 'Tanggal'].concat(HEAD), keys.map(k => line(lab(k), sum(inScope.filter(x => keyOf(x) === k)))).concat([line('TOTAL', tot, 'tot')]));
+  if (P.to > P.today) html += '<p class="note">Tanggal setelah hari ini berisi booking untuk jadwal trial yang akan datang.</p>';
+  return html;
+}
 })();
 </script>
 </body>
