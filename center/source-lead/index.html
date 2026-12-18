@@ -45,7 +45,7 @@
 const R = DA.report, {esc} = DA;
 const $ = s => document.querySelector(s);
 DA.mountNav('center-source-lead');
-const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.sourceLead.v2', sheet:'New Class Trial'};
+const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.sourceLead.v3', sheet:'New Class Trial'};
 const AGE_KEY = 'dashboardApp.sourceLeadAge', SRC_KEY = 'dashboardApp.sourceLeadSrc';
 const SRC_NAMES = ['Reguler', 'Crosspol', 'Star'];
 const SRC_DEFAULT = SRC_NAMES.slice();
@@ -68,12 +68,35 @@ function feeKind(v){
   return '';
 }
 
+// Baris baru (sejak 18 Des 2026) di tab New Class Trial bergeser 1 kolom mulai F:
+// F kosong, G=Phone No, H=Parents Name, I=Kids Name, J=Kids Age, K=* SA, L=Status,
+// N=* Birth Date, O=* Show Up, P=* Type of Paid Fee, Q=Paid Amount, R=Payment Method,
+// S=Membership, dst. Deteksi per baris supaya baris lama tetap terbaca.
+const PHONE_RE = /^[\d\s+.,()-]{8,}$/;
+const AGE_TXT_RE = /(tahun|thn|bulan|bln|\bth\b|\bmo\b|\byo\b)/i;
+function isShiftedRow(r, ix){
+  const cell = j => j >= 0 ? R.T(r[j]) : '';
+  if (cell(ix.ph)) return false;
+  return PHONE_RE.test(cell(ix.pa)) || (AGE_TXT_RE.test(cell(ix.sa)) && !AGE_TXT_RE.test(cell(ix.ka)));
+}
+// Age group baris bergeser tidak ada di kolom Age Group (berisi 'Trial'): ambil dari Class,
+// atau dari Kids Age bila Class tidak standar (mis. Adaptive).
+function ageFromClass(cls, kidsAge){
+  const byClass = {baby:'Baby', tiny:'Tiny', little:'Little', kid:'Kids', kids:'Kids', star:'Star'};
+  const m = byClass[R.T(cls).toLowerCase()];
+  if (m) return m;
+  const x = /(\d+(?:[.,]\d+)?)\s*(tahun|thn|th|bulan|bln|mo|yo|y)\b/i.exec(R.T(kidsAge));
+  if (!x) return 'Lainnya';
+  const n = Number(x[1].replace(',', '.'));
+  const mo = /^(tahun|thn|th|yo|y)/i.test(x[2]) ? n * 12 : n;
+  return mo < 18 ? 'Baby' : mo <= 36 ? 'Tiny' : mo < 60 ? 'Little' : mo < 108 ? 'Kids' : mo < 156 ? 'Star' : 'Lainnya';
+}
 function parse(text){
   const rows = DA.parseCSV(text), first = R.T((rows[0] || [])[0]);
   if (/^#REF/i.test(first)) return 'ref';
   const head = (rows[0] || []).map(h => R.T(h).toLowerCase());
   const col = (...names) => { for (const n of names){ const j = head.indexOf(n); if (j >= 0) return j; } return -1; };
-  const ix = {c: col('center'), d: col('date','tanggal'), t: col('time','jam'), cl: col('class'), a: col('age group'), st: col('status'), su: col('* show up'), fee: col('* type of paid fee')};
+  const ix = {c: col('center'), d: col('date','tanggal'), t: col('time','jam'), cl: col('class'), a: col('age group'), ph: col('phone no'), pa: col('parents name'), ki: col('kids name'), ka: col('kids age'), sa: col('* sa'), st: col('status'), su: col('* show up'), fee: col('* type of paid fee'), amt: col('paid amount')};
   if (ix.c < 0 || ix.d < 0) return '!<b>Kolom Center/Tanggal tidak ditemukan di tab New Class Trial.</b>';
   const out = [], seen = new Set();
   for (const r of rows.slice(1)){
@@ -84,15 +107,23 @@ function parse(text){
     seen.add(k);
     const d = R.toIso(r[ix.d]); if (!d) continue;
     const c = R.T(r[ix.c]).toUpperCase(); if (!DA.CENTERS.includes(c)) continue;
-    const fee = feeKind(ix.fee >= 0 ? r[ix.fee] : '');
+    const sh = isShiftedRow(r, ix);
+    const at = j => j < 0 ? -1 : (sh && ix.ph >= 0 && j >= ix.ph ? j + 1 : j);
+    // Baris bergeser: O=Show Up; P=jenis fee (biasanya kosong), Q=Paid Amount.
+    // Bila jenis fee kosong, Paid Amount < Rp1,5 jt = Paid DP (registrasi), >= Rp1,5 jt = Paid Full.
+    let fee = feeKind(at(ix.fee) >= 0 ? r[at(ix.fee)] : '');
+    if (!fee && sh && at(ix.amt) >= 0){
+      const a = R.num(r[at(ix.amt)]);
+      if (a > 0) fee = a < 1500000 ? 'dp' : 'rf';
+    }
     out.push({
       d, c,
       s: srcName(ix.cl >= 0 ? r[ix.cl] : ''),
-      a: R.ageName(ix.a >= 0 ? r[ix.a] : ''),
+      a: sh ? ageFromClass(ix.cl >= 0 ? r[ix.cl] : '', at(ix.ka) >= 0 ? r[at(ix.ka)] : '') : R.ageName(ix.a >= 0 ? r[ix.a] : ''),
       t: ix.t >= 0 ? R.toTime(r[ix.t]) : '',
       bk: 1,
-      cf: ix.st >= 0 && R.T(r[ix.st]).toLowerCase() === 'confirmed' ? 1 : 0,
-      su: ix.su >= 0 && R.T(r[ix.su]).toUpperCase() === 'TRUE' ? 1 : 0,
+      cf: at(ix.st) >= 0 && R.T(r[at(ix.st)]).toLowerCase() === 'confirmed' ? 1 : 0,
+      su: at(ix.su) >= 0 && R.T(r[at(ix.su)]).toUpperCase() === 'TRUE' ? 1 : 0,
       dp: fee === 'dp' ? 1 : 0,
       rf: fee === 'rf' ? 1 : 0,
       tp: fee ? 1 : 0
@@ -134,7 +165,7 @@ const cells = t => [R.fmt(t.bk,0), R.fmt(t.cf,0), R.fmt(t.su,0), R.fmt(t.dp,0), 
 const tones = t => ['','','','','','','', cvrTone(pct(t.tp, t.su))];
 const line = (label, t, cls) => ({cls: cls || '', cells: [label].concat(cells(t)), tones: [''].concat(tones(t))});
 
-const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = Trial Date di tab New Class Trial. Show up = kolom N (* Show Up) bernilai TRUE. Paid DP = kolom O (* Type of Paid Fee) bernilai Regis Fee Only. Paid Full = kolom O bernilai Regis + Member Fee atau Member Fee. Total paid = Paid DP + Paid Full; CVR = Total paid ÷ Show up. Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Data dari tab "New Class Trial" di Exboard (satu baris per peserta; baris duplikat persis dihitung sekali). Sumber lead dari kolom Class: Reguler = kelas umur/Swim, Crosspol = Swim Crosspoll, Star = Star. Confirmed = Status Confirmed. Show up rate = Show up ÷ Booking.'});
+const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = Trial Date di tab New Class Trial. Show up = kolom N (* Show Up) bernilai TRUE. Paid DP = kolom O (* Type of Paid Fee) bernilai Regis Fee Only. Paid Full = kolom O bernilai Regis + Member Fee atau Member Fee. Total paid = Paid DP + Paid Full; CVR = Total paid ÷ Show up. Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Data dari tab "New Class Trial" di Exboard (satu baris per peserta; baris duplikat persis dihitung sekali). Sumber lead dari kolom Class: Reguler = kelas umur/Swim, Crosspol = Swim Crosspoll, Star = Star. Baris baru (sejak 18 Des 2026) bergeser 1 kolom mulai F (F kosong, G=Phone No): Show up dibaca dari O, Paid DP/Paid Full dari kolom P atau Paid Amount Q (< Rp1,5 jt = DP, >= Rp1,5 jt = Full), age group dari Class. Confirmed = Status Confirmed. Show up rate = Show up ÷ Booking.'});
 
 function render(data){
   center = DA.centerChips($('#cChips'), DA.CENTERS, c => { center = c; view.redraw(); });

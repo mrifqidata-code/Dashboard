@@ -96,6 +96,11 @@ Kalau dibuka lewat claude.ai (artifact), Slot Map (`kelas/`) tetap membaca lewat
   Show up = kolom N (`* Show Up`) TRUE; Paid DP = kolom O (`* Type of Paid Fee`) `Regis Fee Only`;
   Paid Full = kolom O `Regis + Member Fee` atau `Member Fee`;
   Total paid = Paid DP + Paid Full; Show up rate = show up ÷ booking, CVR = total paid ÷ show up.
+  Sejak 18 Des 2026 sebagian baris di tab New Class Trial bergeser 1 kolom mulai F (F kosong, G=Phone No,
+  H=Parents Name, I=Kids Name, J=Kids Age, K=* SA, O=* Show Up, P=* Type of Paid Fee, Q=Paid Amount,
+  R=Payment Method, S=Membership). Halaman mendeteksi baris bergeser per baris: Show up dari O; Paid DP/Paid Full
+  dari kolom P bila terisi, atau dari Paid Amount Q (< Rp1,5 jt = Paid DP, >= Rp1,5 jt = Paid Full);
+  age group dari Class (Baby/Tiny/Little/Kid/Star, Adaptive dari Kids Age); Status Confirmed kosong bila tidak ada.
   Sumber lead dari kolom **Class**: Reguler = kelas umur / `Swim` / kosong, Crosspol = `Swim Crosspoll`, Star = `Star`.
   **Class Trial** (`center/trial/`): filter center, age group, jam, sumber lead (bisa dipilih lebih dari satu; minimal
   satu; bawaan Reguler + Star; diingat di perangkat), dan periode. **Source Lead** (`center/source-lead/`): bawaan
