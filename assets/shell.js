@@ -4,10 +4,11 @@
 'use strict';
 const ROOT = new URL('../', document.currentScript.src).href;
 /* ---------- Area saya: daftar center yang dipakai di semua halaman ----------
-   Bawaan = area yang dipakai saat ini. TMP & HIB ada di feed dan roster, tetapi baru
-   ikut tampil bila dicentang di pemilih Area (Area 8). */
+   Bawaan = area yang dipakai saat ini, termasuk MKS (center baru). TMP & HIB ada di feed
+   dan roster, tetapi baru ikut tampil bila dicentang di pemilih Area (Area 8). */
 const AREA_KEY = 'dashboardApp.areas';
-const AREA_DEFAULT = ['KLM','KWC','PML','BTU','PDP','PLT'];
+const AREA_AUTO_KEY = 'dashboardApp.areas.auto';         // penanda migrasi area tersimpan
+const AREA_DEFAULT = ['KLM','KWC','PML','BTU','PDP','PLT','MKS'];
 const AREA_EXTRA = ['TMP','HIB'];
 const AREA_KNOWN = AREA_DEFAULT.concat(AREA_EXTRA);
 const cleanCode = s => String(s == null ? '' : s).toUpperCase().trim();
@@ -17,12 +18,20 @@ const areas = {
     if (!Array.isArray(a)) return AREA_DEFAULT.slice();
     const seen = new Set(), out = [];
     a.forEach(x => { const c = cleanCode(x); if (/^[A-Z]{2,5}$/.test(c) && !seen.has(c)){ seen.add(c); out.push(c); } });
+    // Area yang sudah tersimpan di perangkat lama belum mengenal MKS: tambahkan sekali saja.
+    // Kalau nanti MKS tidak dicentang lalu disimpan, pilihan itu dihormati (tidak dipaksa lagi).
+    if (lsGet(AREA_AUTO_KEY) !== true){
+      if (!seen.has('MKS')){ seen.add('MKS'); out.push('MKS'); }
+      lsSet(AREA_AUTO_KEY, true);
+      if (out.length) lsSet(AREA_KEY, out);
+    }
     return out.length ? out : AREA_DEFAULT.slice();
   },
   set(list){
     const seen = new Set(), out = [];
     (list || []).forEach(x => { const c = cleanCode(x); if (/^[A-Z]{2,5}$/.test(c) && !seen.has(c)){ seen.add(c); out.push(c); } });
     lsSet(AREA_KEY, out.length ? out : AREA_DEFAULT.slice());
+    lsSet(AREA_AUTO_KEY, true);
   },
   known(){ return AREA_KNOWN.slice(); },
   isDefault(){ const a = areas.get(); return a.length === AREA_DEFAULT.length && AREA_DEFAULT.every(c => a.includes(c)); }
@@ -36,10 +45,29 @@ const SA_ROSTER = {
   KWC: ['Dhika','Kany','Reza','Omah','Keshya','Yoga'],
   PML: ['Ratna','Laras','Annisfiah','Diana'],
   BTU: ['Fertika','Putri','Shafa','Ayu'],
-  // HIB & TMP hanya aktif bila dicentang di pemilih Area (Area 8).
+  // HIB & TMP aktif bila dicentang di pemilih Area (Area 8).
   HIB: ['Agung','Mayda','Vina','Gema','Rubi'],
-  TMP: ['Ety','Fany','Sari','Algi']
+  TMP: ['Ety','Fany','Sari','Algi'],
+  // MKS = center baru (mulai 12 Des 2026); Ety ikut MKS dan masih tercatat di TMP untuk data lama.
+  MKS: ['Ainil','Indiva','Ety']
 };
+// Indeks roster: satu nama bisa tercatat di lebih dari satu center (mis. Ety di TMP & MKS).
+// Baris Register Trial dicocokkan ke center-nya; bila center baris bukan center roster, pakai entri pertama.
+const SA_ENTRIES = [], SA_INDEX = new Map();
+Object.entries(SA_ROSTER).forEach(([c, list]) => list.forEach((n, i) => {
+  const k = n.toLowerCase();
+  const meta = {name:n, center:c, order:i, key:c.toLowerCase() + '|' + k};
+  SA_ENTRIES.push(meta);
+  if (!SA_INDEX.has(k)) SA_INDEX.set(k, []);
+  SA_INDEX.get(k).push(meta);
+}));
+function saRosterFor(name, center){
+  const a = SA_INDEX.get(String(name||'').trim().toLowerCase());
+  if (!a || !a.length) return null;
+  if (a.length === 1) return a[0];
+  const c = String(center||'').trim().toUpperCase();
+  return a.find(m => m.center === c) || a[0];
+}
 const ICON = {
   center: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
   sa: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 11l2 2 3.5-4"/></svg>',
@@ -321,6 +349,6 @@ function mountCM(pageId){
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
 }
 
-window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, mountCM, mountAreaPicker, font,
+window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, SA_ENTRIES, saRosterFor, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, mountCM, mountAreaPicker, font,
   PIN_KEY, privateApi, isPinErr};
 })();

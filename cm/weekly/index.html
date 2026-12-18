@@ -135,16 +135,13 @@ DA.mountCM('weekly');
 const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab Register Trial
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
 const MIN_MONTH = '2026-05';                 // awal data Register Trial
-const CACHE_KEY = 'saWeekly.cache.v6';
+const CACHE_KEY = 'saWeekly.cache.v7';
 const UI_KEY = 'saWeekly.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
-// Roster SA per center — satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
+// Roster SA per center - satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
+// Nama yang tercatat di lebih dari satu center (mis. Ety di TMP & MKS) dicocokkan ke center barisnya.
 const ROSTER = DA.SA_ROSTER;
-const ROSTER_IX = new Map();
-Object.entries(ROSTER).forEach(([c, list]) => list.forEach((n, i) => {
-  ROSTER_IX.set(n.toLowerCase(), {name:n, center:c, order:i});
-}));
-const ROSTER_CENTERS = Object.keys(ROSTER);
+const ROSTER_ENTRIES = DA.SA_ENTRIES;
 // Halaman Center Manager: semua center roster, tanpa pemilih Area.
 const CENTERS = DA.AREA_KNOWN.filter(c => ROSTER[c]);
 const METRICS = {
@@ -158,7 +155,7 @@ const TH = {cvr:{g:45, r:35}, dpfp:{g:80, r:70}};
 // Ambang P-Band dari tab Settings Exboard: P1 >= 45%, P2 >= 40% CVR SU→Paid,
 // sisanya P3. Band dihitung dari CVR SU→Paid per week (bukan blended).
 const BAND = {p1:45, p2:40};
-const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)'};
+const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)',MKS:'var(--s9)'};
 const MON3 = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
@@ -218,7 +215,7 @@ function weekRangeLong(mon, sun){
 
 /* ================= Nama SA ================= */
 // Nama dicocokkan tanpa peduli huruf besar/kecil & spasi di ujung, hanya ke ROSTER.
-const rosterOf = name => ROSTER_IX.get(String(name||'').trim().toLowerCase()) || null;
+const rosterOf = (name, center) => DA.saRosterFor(name, center);
 
 /* ================= Rencana minggu ================= */
 function weekPlan(){
@@ -263,12 +260,12 @@ function aggregate(rows){
   const byName = new Map(), wkCache = new Map();
   const wkOf = d => { let w = wkCache.get(d); if (!w){ w = isoWeekOf(d); wkCache.set(d, w); } return w; };
   for (const r of rows){
-    const meta = rosterOf(r[3]);
+    const meta = rosterOf(r[3], r[0]);
     if (!meta) continue;                                     // hanya SA di roster
     const date = parseDateAny(r[1]);
     if (!date || date < MIN_MONTH + '-01' || date > TODAY) continue;
 
-    const key = meta.name.toLowerCase();
+    const key = meta.key;
     let s = byName.get(key);
     if (!s){ s = {weeks:new Map(), months:new Map()}; byName.set(key, s); }
 
@@ -291,8 +288,8 @@ function aggregate(rows){
   }
   // Semua nama di roster selalu muncul (walau belum ada data pada rentang ini).
   const out = [];
-  ROSTER_IX.forEach((meta, key) => {
-    const s = byName.get(key), weeks = {}, months = {}, total = {su:0, dp:0, full:0};
+  ROSTER_ENTRIES.forEach(meta => {
+    const s = byName.get(meta.key), weeks = {}, months = {}, total = {su:0, dp:0, full:0};
     if (s){
       s.weeks.forEach((c, wk) => {
         weeks[wk] = {su:c.su, dp:c.dp, full:c.full};

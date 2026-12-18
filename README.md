@@ -4,9 +4,14 @@ Aplikasi web ringan (tanpa server, tanpa build) untuk membuka dashboard dari HP.
 (menu bawah), masing-masing dengan sub-menu (menu atas). Pilihan center (Semua / KLM / …) diingat di semua halaman.
 
 **Area saya** diatur lewat tombol **Area** di kanan atas: centang center yang dipakai, lalu **Terapkan**
-(bawaan: KLM, KWC, PML, BTU, PDP, PLT). Pilihan disimpan di perangkat (`dashboardApp.areas`) dan berlaku di
-semua halaman. Center yang tidak dicentang disembunyikan dari tab, filter, dan total "Semua center" —
-datanya tetap ada di feed, jadi tinggal dicentang lagi kalau perlu. Tombol **Bawaan** mengembalikan daftar awal.
+(bawaan: KLM, KWC, PML, BTU, PDP, PLT, MKS; TMP & HIB bisa dicentang tambahan). Pilihan disimpan di perangkat
+(`dashboardApp.areas`) dan berlaku di semua halaman. Area yang sudah tersimpan di perangkat lama otomatis
+mendapat MKS sekali; kalau MKS tidak dicentang lalu disimpan, pilihan itu dihormati. Center yang tidak
+dicentang disembunyikan dari tab, filter, dan total "Semua center" — datanya tetap ada di feed, jadi tinggal
+dicentang lagi kalau perlu. Tombol **Bawaan** mengembalikan daftar awal.
+Roster SA tetap di `assets/shell.js` (`SA_ROSTER`), termasuk center baru **MKS** (Ainil, Indiva, Ety). Ety
+tercatat di TMP (data lama) dan MKS; baris Register Trial dicocokkan ke center barisnya, jadi data TMP tetap
+di TMP dan data MKS masuk MKS.
 
 | Kategori | Sub-menu | Folder | Sumber data |
 |---|---|---|---|

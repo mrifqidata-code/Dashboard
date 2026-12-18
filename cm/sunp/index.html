@@ -120,19 +120,17 @@ const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab 
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
 const MIN_MONTH = '2026-05';                 // awal data Register Trial
 const MIN_DAY = MIN_MONTH + '-01';
-const CACHE_KEY = 'saSunp.cache.v3';
+const CACHE_KEY = 'saSunp.cache.v4';
 const UI_KEY = 'saSunp.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 const EMPTY = '(belum diisi)';
-// Roster SA per center — satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
+// Roster SA per center - satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
+// Nama yang tercatat di lebih dari satu center (mis. Ety di TMP & MKS) dicocokkan ke center barisnya.
 const ROSTER = DA.SA_ROSTER;
-const ROSTER_IX = new Map();
-Object.entries(ROSTER).forEach(([c, list]) => list.forEach((n, i) => {
-  ROSTER_IX.set(n.toLowerCase(), {name:n, center:c, order:i});
-}));
+const ROSTER_ENTRIES = DA.SA_ENTRIES;
 // Halaman Center Manager: semua center roster, tanpa pemilih Area.
 const CENTERS = DA.AREA_KNOWN.filter(c => ROSTER[c]);
-const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)'};
+const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)',MKS:'var(--s9)'};
 const MON3 = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
@@ -226,7 +224,7 @@ function newSa(meta){
 function aggregate(rows){
   const byKey = new Map();
   for (const r of rows){
-    const meta = ROSTER_IX.get(String(r[3]||'').trim().toLowerCase());
+    const meta = DA.saRosterFor(r[3], r[0]);
     if (!meta) continue;                                     // hanya SA di roster
     const date = parseDateAny(r[1]);
     if (!date || date < MIN_DAY || date > TODAY) continue;
@@ -237,7 +235,7 @@ function aggregate(rows){
       || o === 'regis + member fee' || o === 'regist fee + member fee' || o === 'member fee';
     const reason = String(reasonRaw).replace(/\s+/g,' ').trim() || EMPTY;
 
-    const key = meta.name.toLowerCase();
+    const key = meta.key;
     let s = byKey.get(key);
     if (!s){ s = newSa(meta); byKey.set(key, s); }
     const wk = isoWeekOf(date), mo = date.slice(0,7);
@@ -250,8 +248,8 @@ function aggregate(rows){
   }
   const pack = map => { const o = {}; map.forEach((b, k) => { o[k] = {su:b.su, sunp:b.sunp, reasons:Object.assign({}, b.reasons)}; }); return o; };
   const out = [];
-  ROSTER_IX.forEach((meta, key) => {
-    const s = byKey.get(key);
+  ROSTER_ENTRIES.forEach(meta => {
+    const s = byKey.get(meta.key);
     out.push({name:meta.name, center:meta.center, order:meta.order,
       weeks: s ? pack(s.weeks) : {}, months: s ? pack(s.months) : {}});
   });
