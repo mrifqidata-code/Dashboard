@@ -116,11 +116,15 @@ const niceDate = s => { const [y, m, d] = s.split('-').map(Number); return `${d}
 const niceRange = (a, b) => a===b ? niceDate(a) : a.slice(0,7)===b.slice(0,7) ? `${Number(a.slice(8))}–${niceDate(b)}` : `${niceDate(a)} – ${niceDate(b)}`;
 const dayLabel = k => { const d = new Date(k + 'T12:00:00'); return `${['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
 const monthLabel = k => `${MON[Number(k.slice(5,7))-1]} ${k.slice(0,4)}`;
-// "2026-09-01" atau "9/1/2026" (format bulan/tanggal dari Sheets) → "2026-09-01"
+// "2026-09-01" atau "9/1/2026" (format bulan/tanggal dari Sheets) atau "17 Dec 2026" → "2026-09-01"
 function toIso(s){
   s = T(s); let m;
   if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return `${m[1]}-${m[2]}-${m[3]}`;
   if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) return `${m[3]}-${pad2(m[1])}-${pad2(m[2])}`;
+  if ((m = /^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})$/.exec(s))){
+    const k = MON_EN3.indexOf(m[2].slice(0,3).toLowerCase());
+    return k >= 0 ? `${m[3]}-${pad2(k+1)}-${pad2(m[1])}` : null;
+  }
   return null;
 }
 // Pilihan periode di atas filter center: periode cepat (dihitung ulang dari hari ini setiap dibuka) + tanggal dari/sampai.
