@@ -223,15 +223,10 @@ main{padding-top:16px}
 'use strict';
 
 /* ================= Konfigurasi ================= */
-// Sheet "Feed Acquisition SA (dari Exboard)": A1 = IMPORTRANGE tab "02B Acquisition SA".
-// Agar bisa dibaca dari luar claude.ai, Sheet ini harus dibagikan "Siapa saja yang memiliki link" (Viewer).
-const FEED_ID = '1Jty6C-Ss4Un5MVyZ73O6qGmM4Fa_97_r_2yqJb7Wb-s';
-const FEED_URL = `https://docs.google.com/spreadsheets/d/${FEED_ID}/edit`;
-// Area saya: daftar center mengikuti pilihan di tombol "Area" (bawaan KLM, KWC, PML, BTU, PDP, PLT).
+// Area saya: daftar center mengikuti pilihan di tombol "Area" (bawaan KLM, KWC, PML, BTU, PDP, PLT, MKS).
 const CENTERS = DA.centers();
 const REV_UNIT = 1000;              // kolom Revenue di Exboard dalam ribuan rupiah ("95,000" = Rp 95 jt)
-const LOW = 0.7;                    // merah = 30% di bawah rata-rata area (aturan yang sama dengan tab 02B)
-const CACHE_KEY = 'saLite.cache.v1';
+const LOW = 0.7;                    // merah = 30% di bawah rata-rata area
 const UI_KEY = 'saLite.ui.v1';
 const STALE_MS = 5 * 60 * 1000;
 const METRICS = {
@@ -241,7 +236,7 @@ const METRICS = {
   fpsd: {label:'FP SD', short:'FP SD'},
   rev:  {label:'Revenue', short:'Revenue'}
 };
-// Segmen umur di blok B feed (urutan sama dengan kolom 02B Acquisition SA)
+// Segmen umur (urutan sama dengan SEGS)
 const SEGS = [
   ['Baby',  'Baby (6–17 bln)'],
   ['Tiny',  'Tiny (18–36 bln)'],
@@ -250,21 +245,20 @@ const SEGS = [
   ['Star',  'Star (9–12 th)']
 ];
 const SEG_MIN_SU = 3;   // segmen dianggap "juara" hanya bila show up-nya cukup
-// Periode lain (Harian/Mingguan/bulan selain Reporting Month) dihitung langsung dari tab mentah Exboard
-// lewat query gviz publik (tanpa auth): Register Trial, Student Database, dan Revenue Record.
+// Semua periode (Harian/Mingguan/Bulanan) dihitung langsung dari tab mentah Exboard lewat query gviz
+// publik (tanpa auth): New Class Trial (SA = kolom J * SA), Student Database, dan Revenue Record.
 const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';
 const PERIOD_KEY = 'saLite.period.v1';
-const PCAL_KEY = 'saLite.pcal.v5';  // cache hasil hitung periode terakhir
-const MIN_MONTH = '2026-05';        // awal data Register Trial
+const PCAL_KEY = 'saLite.pcal.v6';  // cache hasil hitung periode terakhir
+const MIN_MONTH = '2026-05';        // awal data New Class Trial
 const MON = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-const MONTHS_EN = ['january','february','march','april','may','june','july','august','september','october','november','december'];
-// "6-17 Mo" dst di kolom E Register Trial → indeks segmen (urutan sama dengan SEGS)
-const AGE_IX = {'6-17 mo':0,'18-36 mo':1,'3-5 yo':2,'5-8+ yo':3,'9-12 yo':4};
+// Segmen umur (dari DA.nctRows) -> indeks segmen (urutan sama dengan SEGS)
+const AGE_IX = {Baby:0, Tiny:1, Little:2, Kids:3, Star:4};
 
 /* ================= Util ================= */
 const $ = s => document.querySelector(s);
-const {esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv} = DA;
+const {esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum} = DA;
 const fmt = (v, d=1) => (v==null || isNaN(v)) ? '—' : Number(v).toLocaleString('id-ID',{maximumFractionDigits:d});
 const fmtPct = (v, d=1) => (v==null || isNaN(v)) ? '—' : fmt(v,d) + '%';
 function fmtRpS(v){
@@ -350,111 +344,26 @@ async function gvizCsv(sheet, tq){
   return res.text();
 }
 
-/* ================= Baca feed ================= */
+/* ================= Util nama ================= */
 const norm = s => String(s||'').toLowerCase().replace(/\s+/g,' ').replace(/→/g,'>').trim();
-// Kolom dicari dari judulnya, jadi tetap terbaca bila urutan kolom di Exboard berubah
-const COLS = {
-  center:'center', leads:'leads', showUp:'show up', noShow:'no show', paidDp:'paid dp', paidFull:'paid full',
-  totalPaid:'total paid', fpsd:'fp sd', rev:'revenue', suRate:'show up rate', cvr:'cvr su>paid',
-  fpr:'full pay rate', sunp:'sunp', sunpRate:'sunp / show up', revPerSu:'rev / show up'
-};
-function parseFeed(text){
-  const rows = parseCSV(text);
-  const out = {sas:[], total:null, period:'', refErr: /^\s*"?#REF!/.test(text)};
-  const pr = rows.find(r => norm(r[0]).startsWith('periode'));
-  if (pr) out.period = (pr[1]||'').trim();
-  // A. FUNNEL & KONVERSI PER SA
-  const hi = rows.findIndex(r => norm(r[0])==='student advisor' && norm(r[1])==='center');
-  if (hi < 0) return out;
-  const head = rows[hi].map(norm), col = {};
-  Object.entries(COLS).forEach(([k, name]) => { col[k] = head.indexOf(name); });
-  const val = (r, k) => col[k] >= 0 ? sheetNum(r[col[k]]) : null;
-  for (const r of rows.slice(hi+1)){
-    const name = (r[0]||'').trim();
-    if (/^[A-Z]\.\s/.test(name)) break;                 // bagian berikutnya
-    if (!name) continue;
-    const e = {name, center: (r[col.center]||'').trim().toUpperCase()};
-    ['leads','showUp','noShow','paidDp','paidFull','totalPaid','fpsd','rev','suRate','cvr','fpr','sunp','sunpRate','revPerSu'].forEach(k => e[k] = val(r, k));
-    if (e.rev!=null) e.rev *= REV_UNIT;
-    if (e.revPerSu!=null) e.revPerSu *= REV_UNIT;
-    if (name.toUpperCase()==='TOTAL'){ out.total = e; break; }
-    out.sas.push(e);
-  }
-  // B. ANALISA AGE GROUP: show up & CVR Baby (6-17 Mo) / Tiny (18-36 Mo).
-  // CVR Baby Tiny = (paid Baby + paid Tiny) / (SU Baby + SU Tiny); paid per segmen = SU × CVR segmen itu.
-  const bi = rows.findIndex((r, i) => i > hi && norm(r[0])==='student advisor' && r.some(c => norm(c)==='6-17 mo show up'));
-  if (bi >= 0){
-    const h = rows[bi].map(norm), at = name => h.indexOf(name);
-    const ix = {
-      suBaby: at('6-17 mo show up'), suTiny: at('18-36 mo show up'),
-      suLittle: at('3-5 yo show up'), suKids: at('5-8+ yo show up'), suStar: at('9-12 yo show up'),
-      cvrBaby: at('6-17 mo cvr'), cvrTiny: at('18-36 mo cvr'),
-      cvrLittle: at('3-5 yo cvr'), cvrKids: at('5-8+ yo cvr'), cvrStar: at('9-12 yo cvr')
-    };
-    const by = new Map(out.sas.map(s => [s.name.toLowerCase(), s]));
-    for (const r of rows.slice(bi+1)){
-      const name = (r[0]||'').trim();
-      if (/^[A-Z]\.\s/.test(name) || name.toUpperCase()==='TOTAL') break;
-      const s = by.get(name.toLowerCase()); if (!s) continue;
-      Object.entries(ix).forEach(([k, j]) => { if (j >= 0) s[k] = sheetNum(r[j]); });
-      // "-" di CVR padahal ada show up = belum ada yang bayar (0)
-      const paid = (su, cvr) => su > 0 ? Math.round(su * (cvr || 0) / 100) : 0;
-      s.suBT = (s.suBaby || 0) + (s.suTiny || 0);
-      s.paidBT = paid(s.suBaby, s.cvrBaby) + paid(s.suTiny, s.cvrTiny);
-      s.bt = s.suBT > 0 ? s.paidBT / s.suBT * 100 : null;
-      s.segs = SEGS.map(([k, label]) => ({k, label, su: s['su' + k] || 0, cvr: s['cvr' + k]}));
-    }
-  }
-  // C. SINYAL KUALITAS PITCHING: alasan gagal terbanyak per SA
-  const ci = rows.findIndex((r, i) => i > hi && norm(r[0])==='student advisor' && r.some(c => norm(c)==='alasan gagal terbanyak'));
-  if (ci >= 0){
-    const h = rows[ci].map(norm), iw = h.indexOf('alasan gagal terbanyak'), ie = h.indexOf('% parent engaged');
-    const by = new Map(out.sas.map(s => [s.name.toLowerCase(), s]));
-    for (const r of rows.slice(ci+1)){
-      const name = (r[0]||'').trim();
-      if (/^[A-Z]\.\s/.test(name)) break;
-      const s = by.get(name.toLowerCase()); if (!s) continue;
-      s.topReason = (r[iw]||'').trim();
-      if (ie >= 0) s.engaged = sheetNum(r[ie]);
-    }
-  }
-  return out;
-}
-
-
 /* ================= State ================= */
 let data = null, pulling = false, openSet = new Set();
-let roster = null, feedData = null, feedMonthKey = null;
+// Roster resmi SA (DA.SA_ENTRIES): satu nama bisa tercatat di lebih dari satu center (mis. Ety di TMP & MKS),
+// jadi baris New Class Trial dicocokkan ke center-nya lewat DA.saRosterFor(nama, center).
+const roster = DA.SA_ENTRIES.map(m => ({name:m.name, center:m.center, key:m.key, order:m.order}));
 let sdRows = null;                                   // cache "Student Database" Status=Full (bebas periode)
-const calcCache = new Map();                         // kunci periode → {sas, pulledAt}
+const calcCache = new Map();                         // kunci periode -> {sas, pulledAt}
 let ui = Object.assign({sort:'rev'}, lsGet(UI_KEY) || {}, {center: DA.center.get()});
 if (!METRICS[ui.sort]) ui.sort = 'rev';
 if (!ui.period || !/^(day|week|month)$/.test(ui.period.mode || ''))
-  ui.period = {mode:'month', day:TODAY, week:isoWeekOf(TODAY), month:''};   // bulan diisi dari feed (Reporting Month)
+  ui.period = {mode:'month', day:TODAY, week:isoWeekOf(TODAY), month:CUR_MONTH};
 ui.period.day = ui.period.day || TODAY;
 ui.period.week = ui.period.week || isoWeekOf(TODAY);
+if (!ui.period.month) ui.period.month = CUR_MONTH;
 if (ui.period.month && ui.period.month < MIN_MONTH) ui.period.month = MIN_MONTH;
+if (ui.period.month && ui.period.month > CUR_MONTH) ui.period.month = CUR_MONTH;
 if (ui.period.day < P.min.day) ui.period.day = P.min.day;
-
-// "October 2026" (Reporting Month di Exboard, bahasa Inggris) → '2026-10'
-function feedMonthOf(s){
-  const m = /([A-Za-z]+)\s+(\d{4})/.exec(s || ''); if (!m) return null;
-  const i = MONTHS_EN.indexOf(m[1].toLowerCase());
-  return i < 0 ? null : m[2] + '-' + pad2(i+1);
-}
-function setFeed(p, pulledAt){
-  feedData = {sas:p.sas, total:p.total, period:p.period, pulledAt};
-  feedMonthKey = feedMonthOf(p.period);
-  // Roster feed bisa ketinggalan SA baru; lengkapi dengan roster resmi (DA.SA_ROSTER)
-  // supaya SA yang sudah ada di Register Trial tetap muncul di halaman Acquisition.
-  const have = new Set(p.sas.map(s => s.name.toLowerCase()));
-  const extra = [];
-  Object.entries(DA.SA_ROSTER).forEach(([c, list]) => list.forEach(nm => {
-    const k = nm.toLowerCase();
-    if (!have.has(k)){ have.add(k); extra.push({name: nm, center: c}); }
-  }));
-  roster = p.sas.map(s => ({name: s.name, center: s.center})).concat(extra);
-}
+if (ui.period.day > TODAY) ui.period.day = TODAY;
 const active = s => (s.showUp||0) > 0;
 // Agregat dihitung ulang dari baris SA, supaya sama logikanya untuk "Semua" maupun per center
 function agg(list){
@@ -499,7 +408,7 @@ function render(){
   if (!data){ if (!pulling) el.innerHTML = `<div class="empty-state"><h2>Belum ada data</h2><p>Data belum pernah berhasil ditarik di perangkat ini. Periksa pesan di atas, lalu ketuk tombol tarik ulang.</p></div>`; return; }
   $('#period').textContent = data.period ? `Periode ${data.period}` : 'Student Advisor';
 
-  // Hanya area saya yang dihitung; baris area lain di feed tetap tersimpan di cache.
+  // Hanya area saya yang dihitung; baris area lain tetap tersimpan di cache.
   const mine = data.sas.filter(s => CENTERS.includes(s.center));
   const area = agg(mine);
   const list = ui.center==='ALL' ? mine : mine.filter(s => s.center===ui.center);
@@ -577,73 +486,59 @@ function render(){
 function renderFoot(){
   const parts = [];
   if (data) parts.push(`<span>${data.sas.filter(s => CENTERS.includes(s.center)).length} SA · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
-  if (data && data.src === 'calc'){
-    parts.push(`<span>Sumber: dihitung langsung dari tab <b>Register Trial</b> (funnel & age group), <b>Student Database</b> (FP SD), dan <b>Revenue Record</b> (revenue) di Exboard untuk ${esc(data.period)}. Semua show up dihitung, termasuk Cross Poll dan 9–12 Yo. Sel Tanggal Full Payment berformat teks dibaca toleran.</span>`);
-  } else if (data){
-    parts.push(`<span>Sumber: <a href="${FEED_URL}" target="_blank" rel="noopener">Feed Acquisition SA (dari Exboard)</a> (tab 02B Acquisition SA). Revenue di Exboard tercatat dalam ribuan rupiah. Semua show up dihitung, termasuk Cross Poll dan 9–12 Yo. Mode Harian/Mingguan dan bulan lain dihitung langsung dari Exboard.</span>`);
+  if (data){
+    parts.push(`<span>Sumber: dihitung langsung dari tab <b>New Class Trial</b> di Exboard (SA = kolom J <b>* SA</b>; funnel & age group), <b>Student Database</b> (FP SD), dan <b>Revenue Record</b> (revenue) untuk ${esc(data.period)}. Semua show up dihitung, termasuk Cross Poll dan 9–12 Yo. Baris duplikat persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca. Sel Tanggal Full Payment berformat teks dibaca toleran.</span>`);
   }
   $('#foot').innerHTML = parts.join('');
 }
 
 /* ================= Tarik data ================= */
-// Feed bulanan (roster + angka Reporting Month). Fallback selalu tersedia untuk mode Bulanan.
-async function ensureFeed(force){
-  if (feedData && !force) return true;
-  const text = await fetchPublicCsv(FEED_ID);
-  const now = Date.now(), p = parseFeed(text);
-  if (!p.sas.length) return false;
-  lsSet(CACHE_KEY, {text, pulledAt: now});
-  setFeed(p, now);
-  return true;
-}
-// Hitung satu periode langsung dari Exboard: Register Trial (leads/SU/paid/age group),
+// Hitung satu periode langsung dari Exboard: New Class Trial (SA = kolom J * SA; leads/SU/paid/age group),
 // Student Database (FP SD), Revenue Record (revenue). Semua show up dihitung (termasuk Cross Poll & 9-12 Yo).
+// Baris identik persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca (lihat DA.nctRows).
 async function computePeriod(from, to){
-  if (!roster) throw Object.assign(new Error('feed'), {code:'feed'});
   if (!sdRows){
-    sdRows = parseCSV(await gvizCsv('Student Database', `select CA, BZ where E = 'Full'`)).slice(1);
+    sdRows = parseCSV(await gvizCsv('Student Database', `select A, CA, BZ where E = 'Full'`)).slice(1);
   }
-  const [rtCsv, rrCsv] = await Promise.all([
-    gvizCsv('Register Trial', `select E,J,N,O,U,Z,AD where B >= date '${from}' and B <= date '${to}'`),
-    gvizCsv('Revenue Record', `select J, sum(H) where S >= date '${from}' and S <= date '${to}' group by J format sum(H) '0'`)
+  const [rows, rrCsv] = await Promise.all([
+    DA.nctRows(from, to),
+    gvizCsv('Revenue Record', `select A, J, sum(H) where S >= date '${from}' and S <= date '${to}' group by A, J format sum(H) '0'`)
   ]);
-  const names = roster.map(r => r.name.toLowerCase());
   const blank = () => ({leads:0, su:0, noShow:0, dp:0, full:0, sunp:0, z:0, fpsd:0, rev:0,
     suAge:[0,0,0,0,0], paidAge:[0,0,0,0,0], reasons:new Map()});
-  const agg = new Map(names.map(n => [n, blank()]));
-  const isDp = o => o === 'regis fee only';
-  const isFull = o => o === 'regis + member fee' || o === 'member fee';
-  for (const r of parseCSV(rtCsv).slice(1)){
-    const a = agg.get(norm(r[1])); if (!a) continue;
-    const e = norm(r[0]), n = norm(r[2]), o = norm(r[3]), u = norm(r[4]), z = norm(r[5]);
+  const agg = new Map(roster.map(r => [r.key, blank()]));
+  for (const row of rows){
+    const meta = DA.saRosterFor(row.sa, row.c); if (!meta) continue;   // hanya SA di roster
+    const a = agg.get(meta.key); if (!a) continue;
+    const ai = AGE_IX[row.age];
     a.leads++;
-    if (n === 'true'){
+    if (row.su){
       // Semua show up dihitung, termasuk Cross Poll dan 9-12 Yo.
       a.su++;
-      if (u) a.sunp++;
-      if (z.startsWith('sangat aktif')) a.z++;
-      const ai = AGE_IX[e]; if (ai != null) a.suAge[ai]++;
-    } else if (n === 'false') a.noShow++;
-    const ai = AGE_IX[e];
-    if (ai != null && (isDp(o) || isFull(o))) a.paidAge[ai]++;
-    if (isDp(o)) a.dp++;
-    if (isFull(o)) a.full++;
-    if (n === 'true' && u) a.reasons.set(u, (a.reasons.get(u) || 0) + 1);
+      if (row.rsn) a.sunp++;
+      if (row.eng.toLowerCase().startsWith('sangat aktif')) a.z++;
+      if (ai != null) a.suAge[ai]++;
+    } else if (row.ns) a.noShow++;
+    if (ai != null && row.fee) a.paidAge[ai]++;
+    if (row.fee === 'dp') a.dp++;
+    if (row.fee === 'rf') a.full++;
+    if (row.su && row.rsn) a.reasons.set(norm(row.rsn), (a.reasons.get(norm(row.rsn)) || 0) + 1);
   }
+  // FP SD & revenue dicocokkan per center (nama yang sama bisa di dua center, mis. Ety di TMP & MKS).
   for (const r of sdRows){
-    const a = agg.get(norm(r[0])); if (!a) continue;
-    const d = parseDateAny(r[1]);
+    const meta = DA.saRosterFor(r[1], r[0]); if (!meta) continue;
+    const a = agg.get(meta.key); if (!a) continue;
+    const d = parseDateAny(r[2]);
     if (d && d >= from && d <= to) a.fpsd++;
   }
   for (const r of parseCSV(rrCsv).slice(1)){
-    const j = norm(r[0]); if (!j) continue;
-    // Revenue Record dipakai dengan awalan nama (rumus Sheets: $A7&"*") → nama terpanjang menang
-    const best = names.filter(n => j.startsWith(n)).sort((x, y) => y.length - x.length)[0];
-    if (best) agg.get(best).rev += num0(r[1]);
+    const meta = DA.saRosterFor(r[1], r[0]); if (!meta) continue;
+    const a = agg.get(meta.key); if (!a) continue;
+    a.rev += num0(r[2]);
   }
   const zero = v => v > 0 ? v : null;   // sheet menampilkan 0 sebagai "-"
   return roster.map(r => {
-    const a = agg.get(r.name.toLowerCase());
+    const a = agg.get(r.key);
     const total = a.dp + a.full, suBT = a.suAge[0] + a.suAge[1], paidBT = a.paidAge[0] + a.paidAge[1];
     let top = null, max = 0;
     a.reasons.forEach((c, reason) => { if (c > max){ max = c; top = reason; } });
@@ -681,32 +576,22 @@ async function loadPeriod(force){
       showErr('');
       return;
     }
-    const okFeed = await ensureFeed(force);
-    if (!okFeed) throw Object.assign(new Error('feed'), {code:'feed'});
     if (p.mode === 'month' && !p.month){
-      p.month = feedMonthKey || CUR_MONTH;                       // default: Reporting Month di Exboard
+      p.month = CUR_MONTH;
       lsSet(PERIOD_KEY, ui.period); syncBar();
     }
-    if (p.mode === 'month' && p.month === feedMonthKey){
-      // Bulan Reporting Month = angka persis tab 02B (sumber resmi)
-      data = Object.assign({}, feedData, {src: 'feed'});
-      setStatus('ok', 'Tersinkron · ' + fmtTime(feedData.pulledAt));
-      showErr('');
-    } else {
-      const [from, to] = P.rangeOf(p);
-      const sas = await computePeriod(from, to);
-      const rec = {sas, pulledAt: Date.now()};
-      calcCache.set(key, rec);
-      lsSet(PCAL_KEY, {key, sas, pulledAt: rec.pulledAt});
-      applyCalc(rec, P.labelOf(p));
-      setStatus('ok', 'Tersinkron · ' + fmtTime(rec.pulledAt));
-      showErr('');
-    }
+    const [from, to] = P.rangeOf(p);
+    const toEff = to > TODAY ? TODAY : to;
+    const sas = await computePeriod(from, toEff);
+    const rec = {sas, pulledAt: Date.now()};
+    calcCache.set(key, rec);
+    lsSet(PCAL_KEY, {key, sas, pulledAt: rec.pulledAt});
+    applyCalc(rec, P.labelOf(p));
+    setStatus('ok', 'Tersinkron · ' + fmtTime(rec.pulledAt));
+    showErr('');
   } catch(err){
     setStatus('err', data ? 'Data ' + fmtTime(data.pulledAt) : 'Gagal menarik');
-    const why = err.code === 'feed'
-      ? `Feed 02B belum bisa dibaca. Buka <a href="${FEED_URL}" target="_blank" rel="noopener">Sheet feed</a>, klik sel A1, lalu pilih "Allow access".`
-      : `Exboard (tab Register Trial, Student Database, atau Revenue Record) belum bisa dibaca. Coba tarik ulang, atau kembali ke mode <b>Bulanan</b>.`;
+    const why = `Exboard (tab New Class Trial, Student Database, atau Revenue Record) belum bisa dibaca. Coba tarik ulang.`;
     showErr(`<b>Data periode ini belum bisa dihitung.</b> ${why}${data ? ` Menampilkan data terakhir (${esc(fmtTime(data.pulledAt))}).` : ''}`);
   } finally {
     pulling = false; $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
@@ -776,14 +661,8 @@ document.addEventListener('visibilitychange', () => {
 
 /* ================= Mulai ================= */
 DA.mountNav('sa');
-const cached = lsGet(CACHE_KEY);
-if (cached && typeof cached.text === 'string'){
-  const p = parseFeed(cached.text);
-  if (p.sas.length){ setFeed(p, cached.pulledAt); setStatus('', 'Data ' + fmtTime(cached.pulledAt)); }
-}
 const pcal = lsGet(PCAL_KEY);
-if (pcal && pcal.key === P.keyOf(ui.period) && Array.isArray(pcal.sas) && roster
-    && !(ui.period.mode === 'month' && ui.period.month === feedMonthKey)){
+if (pcal && pcal.key === P.keyOf(ui.period) && Array.isArray(pcal.sas)){
   calcCache.set(pcal.key, {sas: pcal.sas, pulledAt: pcal.pulledAt || 0});
   applyCalc(calcCache.get(pcal.key), P.labelOf(ui.period));
 }

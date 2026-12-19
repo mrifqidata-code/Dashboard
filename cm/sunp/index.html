@@ -116,11 +116,11 @@ const $ = s => document.querySelector(s);
 DA.mountCM('sunp');
 
 /* ================= Konfigurasi ================= */
-const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab Register Trial
+const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab New Class Trial
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
-const MIN_MONTH = '2026-05';                 // awal data Register Trial
+const MIN_MONTH = '2026-05';                 // awal data New Class Trial
 const MIN_DAY = MIN_MONTH + '-01';
-const CACHE_KEY = 'saSunp.cache.v4';
+const CACHE_KEY = 'saSunp.cache.v5';
 const UI_KEY = 'saSunp.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 const EMPTY = '(belum diisi)';
@@ -210,7 +210,7 @@ const inRange = {
 function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
 function showErr(html){ const b = $('#errBox'); b.innerHTML = html || ''; b.hidden = !html; }
 
-/* ================= Baca Register Trial ================= */
+/* ================= Baca New Class Trial ================= */
 async function gvizCsv(sheet, tq){
   const url = `https://docs.google.com/spreadsheets/d/${EX_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&tq=${encodeURIComponent(tq)}`;
   const res = await fetch(url, {cache:'no-store', credentials:'omit'});
@@ -224,16 +224,14 @@ function newSa(meta){
 function aggregate(rows){
   const byKey = new Map();
   for (const r of rows){
-    const meta = DA.saRosterFor(r[3], r[0]);
+    const meta = DA.saRosterFor(r.sa, r.c);
     if (!meta) continue;                                     // hanya SA di roster
-    const date = parseDateAny(r[1]);
+    const date = r.d;
     if (!date || date < MIN_DAY || date > TODAY) continue;
-    const n = norm(r[4]), o = norm(r[5]), reasonRaw = String(r[6]||'');
-    const show = n === 'true';   // semua show up, termasuk Cross Poll dan 9-12 Yo
+    const show = r.su;   // semua show up, termasuk Cross Poll dan 9-12 Yo
     if (!show) continue;
-    const isPaid = o === 'regis fee only' || o === 'regist fee only'
-      || o === 'regis + member fee' || o === 'regist fee + member fee' || o === 'member fee';
-    const reason = String(reasonRaw).replace(/\s+/g,' ').trim() || EMPTY;
+    const isPaid = r.fee === 'dp' || r.fee === 'rf';
+    const reason = String(r.rsn||'').replace(/\s+/g,' ').trim() || EMPTY;
 
     const key = meta.key;
     let s = byKey.get(key);
@@ -256,11 +254,10 @@ function aggregate(rows){
   return out;
 }
 async function fetchSunp(){
-  const tq = `select A,B,E,J,N,O,U,AD where B >= date '${MIN_DAY}' and B <= date '${TODAY}'`;
-  const text = await gvizCsv('Register Trial', tq);
-  const rows = parseCSV(text);
-  if (rows.length < 2) throw Object.assign(new Error('empty'), {code:'empty'});
-  return aggregate(rows.slice(1));
+  // Sumber: tab New Class Trial (SA = kolom J * SA). Dedupe baris identik + baris bergeser ditangani DA.nctRows.
+  const rows = await DA.nctRows(MIN_DAY, TODAY);
+  if (!rows.length) throw Object.assign(new Error('empty'), {code:'empty'});
+  return aggregate(rows);
 }
 async function load(force){
   if (pulling) return;
@@ -276,7 +273,7 @@ async function load(force){
     showErr('');
   } catch(err){
     setStatus('err', data ? 'Data ' + fmtTime(data.pulledAt) : 'Gagal menarik');
-    showErr(`<b>Data SUNP belum bisa dihitung.</b> Tab <b>Register Trial</b> di Exboard belum bisa dibaca. ` +
+    showErr(`<b>Data SUNP belum bisa dihitung.</b> Tab <b>New Class Trial</b> di Exboard belum bisa dibaca. ` +
       `Buka <a href="${EX_URL}" target="_blank" rel="noopener">Exboard</a> dan pastikan sheet-nya bisa diakses publik, lalu klik tarik ulang.` +
       (data ? ` Menampilkan data terakhir (${esc(fmtTime(data.pulledAt))}).` : ''));
   } finally {
@@ -382,7 +379,7 @@ function render(){
 function renderFoot(n){
   const parts = [];
   if (data) parts.push(`<span>${n} SA ditampilkan · ${esc(periodLabel())} · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
-  parts.push(`<span>Sumber: tab <b>Register Trial</b> di Exboard. SUNP = show up tanpa DP/Full; semua show up dihitung, termasuk <b>Cross Poll</b> dan <b>9–12 Yo</b>. Angka = jumlah anak per alasan; baris &quot;(belum diisi)&quot; = alasan belum diisi SA.</span>`);
+  parts.push(`<span>Sumber: tab <b>New Class Trial</b> di Exboard (SA = kolom J <b>* SA</b>). SUNP = show up tanpa DP/Full; semua show up dihitung, termasuk <b>Cross Poll</b> dan <b>9–12 Yo</b>. Angka = jumlah anak per alasan; baris &quot;(belum diisi)&quot; = alasan belum diisi SA. Baris duplikat persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca.</span>`);
   parts.push(`<span>Nama & center mengikuti roster tetap; baris tanpa nama SA roster tidak dihitung.</span>`);
   $('#foot').innerHTML = parts.join('');
 }

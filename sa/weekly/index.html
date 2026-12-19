@@ -131,10 +131,10 @@ const $ = s => document.querySelector(s);
 DA.mountNav('sa-weekly');
 
 /* ================= Konfigurasi ================= */
-const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab Register Trial
+const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab New Class Trial
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
-const MIN_MONTH = '2026-05';                 // awal data Register Trial
-const CACHE_KEY = 'saWeekly.cache.v7';
+const MIN_MONTH = '2026-05';                 // awal data New Class Trial
+const CACHE_KEY = 'saWeekly.cache.v8';
 const UI_KEY = 'saWeekly.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 // Roster SA per center — satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
@@ -248,7 +248,7 @@ if (!METRICS[ui.metric]) ui.metric = 'su';
 function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
 function showErr(html){ const b = $('#errBox'); b.innerHTML = html || ''; b.hidden = !html; }
 
-/* ================= Baca Register Trial ================= */
+/* ================= Baca New Class Trial ================= */
 async function gvizCsv(sheet, tq){
   const url = `https://docs.google.com/spreadsheets/d/${EX_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&tq=${encodeURIComponent(tq)}`;
   const res = await fetch(url, {cache:'no-store', credentials:'omit'});
@@ -259,22 +259,19 @@ function aggregate(rows){
   const byName = new Map(), wkCache = new Map();
   const wkOf = d => { let w = wkCache.get(d); if (!w){ w = isoWeekOf(d); wkCache.set(d, w); } return w; };
   for (const r of rows){
-    const meta = rosterOf(r[3], r[0]);
+    const meta = DA.saRosterFor(r.sa, r.c);
     if (!meta) continue;                                     // hanya SA di roster
-    const date = parseDateAny(r[1]);
+    const date = r.d;
     if (!date || date < MIN_MONTH + '-01' || date > TODAY) continue;
 
     const key = meta.key;
     let s = byName.get(key);
     if (!s){ s = {weeks:new Map(), months:new Map()}; byName.set(key, s); }
 
-    const n = norm(r[4]), o = norm(r[5]);
-    const isDp = o === 'regis fee only' || o === 'regist fee only';
-    const isFull = o === 'regis + member fee' || o === 'member fee';
-    // Semua show up dihitung: termasuk 9–12 Yo dan Cross Poll.
-    const show = n === 'true';
-    const paid = isDp || isFull;
-    if (!show && !paid) continue;
+    // Semua show up dihitung: termasuk 9-12 Yo dan Cross Poll. Fee dari kolom O (baris bergeser: P/Q).
+    const show = r.su;
+    const isDp = r.fee === 'dp', isFull = r.fee === 'rf';
+    if (!show && !isDp && !isFull) continue;
 
     // Bucket per ISO week (untuk kolom week) dan per bulan tanggal (untuk subtotal bulan).
     for (const [map, k] of [[s.weeks, wkOf(date)], [s.months, date.slice(0,7)]]){
@@ -301,11 +298,10 @@ function aggregate(rows){
   return out;
 }
 async function fetchWeekly(){
-  const tq = `select A,B,E,J,N,O,AD where B >= date '${MIN_MONTH}-01' and B <= date '${TODAY}'`;
-  const text = await gvizCsv('Register Trial', tq);
-  const rows = parseCSV(text);
-  if (rows.length < 2) throw Object.assign(new Error('empty'), {code:'empty'});
-  return aggregate(rows.slice(1));
+  // Sumber: tab New Class Trial (SA = kolom J * SA). Dedupe baris identik + baris bergeser ditangani DA.nctRows.
+  const rows = await DA.nctRows(MIN_MONTH + '-01', TODAY);
+  if (!rows.length) throw Object.assign(new Error('empty'), {code:'empty'});
+  return aggregate(rows);
 }
 async function load(force){
   if (pulling) return;
@@ -320,7 +316,7 @@ async function load(force){
     showErr('');
   } catch(err){
     setStatus('err', data ? 'Data ' + fmtTime(data.pulledAt) : 'Gagal menarik');
-    showErr(`<b>Data weekly belum bisa dihitung.</b> Tab <b>Register Trial</b> di Exboard belum bisa dibaca. ` +
+    showErr(`<b>Data weekly belum bisa dihitung.</b> Tab <b>New Class Trial</b> di Exboard belum bisa dibaca. ` +
       `Buka <a href="${EX_URL}" target="_blank" rel="noopener">Exboard</a> dan pastikan sheet-nya bisa diakses publik, lalu klik tarik ulang.` +
       (data ? ` Menampilkan data terakhir (${esc(fmtTime(data.pulledAt))}).` : ''));
   } finally {
@@ -515,7 +511,7 @@ function renderLegend(){
 function renderFoot(n){
   const parts = [];
   if (data) parts.push(`<span>${n} SA ditampilkan · ${monthLabel(MIN_MONTH)}–${monthLabel(CUR_MONTH)} · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
-  parts.push(`<span>Sumber: tab <b>Register Trial</b> di Exboard (SA, show up, tipe paid fee). Show up dihitung semua <b>N = true</b>, termasuk Cross Poll dan 9–12 Yo. Nama & center mengikuti roster tetap di halaman ini; baris tanpa nama SA roster tidak dihitung. Angka dihitung ulang setiap kali halaman ditarik.</span>`);
+  parts.push(`<span>Sumber: tab <b>New Class Trial</b> di Exboard (SA = kolom J <b>* SA</b>, show up, tipe paid fee). Show up dihitung semua <b>N = true</b>, termasuk Cross Poll dan 9–12 Yo. Nama & center mengikuti roster tetap; baris duplikat persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca. Paid DP = Regis Fee Only; Paid Full = Regis + Member Fee / Member Fee; baris bergeser memakai Paid Amount bila jenis fee kosong.</span>`);
   $('#foot').innerHTML = parts.join('');
 }
 

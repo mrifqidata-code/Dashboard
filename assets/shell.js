@@ -158,6 +158,96 @@ async function fetchPublicCsv(id, sheet){
   throw lastErr || {code:'blocked'};
 }
 
+/* ---------- New Class Trial: sumber data tab SA (Acquisition, Weekly, SUNP) ----------
+   Satu baris per peserta; baris identik persis (ekspor ganda) dihitung sekali.
+   SA diambil dari kolom J (* SA). Sejak 18 Des 2026 baris baru bergeser 1 kolom mulai F
+   (F kosong, G = Phone No): J berisi umur, SA pindah ke K, Show up ke O, jenis fee ke P
+   atau Paid Amount Q, Reasons ke V, Parent Engagement ke AA. Deteksi per baris supaya
+   baris lama tetap terbaca. */
+const NCT_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';
+const NCT_SHEET = 'New Class Trial';
+const NCT_PHONE_RE = /^[\d\s+.,()-]{8,}$/;
+const NCT_AGE_RE = /(tahun|thn|bulan|bln|\bth\b|\bmo\b|\byo\b)/i;
+const NCT_MON3 = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const nctT = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const nctPad = n => String(n).padStart(2, '0');
+function nctIso(s){
+  s = nctT(s); let m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return m[1] + '-' + nctPad(m[2]) + '-' + nctPad(m[3]);
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) return m[3] + '-' + nctPad(m[1]) + '-' + nctPad(m[2]);
+  if ((m = /^(\d{1,2})[\s-]([A-Za-z]{3,})\.?[\s-](\d{4})$/.exec(s))){
+    const k = NCT_MON3.indexOf(m[2].slice(0, 3).toLowerCase());
+    return k >= 0 ? m[3] + '-' + nctPad(k + 1) + '-' + nctPad(m[1]) : null;
+  }
+  return null;
+}
+function nctAgeName(v){
+  const s = nctT(v).toLowerCase();
+  if (!s) return 'Lainnya';
+  if (/^6\s*-\s*1[78]\s*mo/.test(s) || s === 'baby') return 'Baby';
+  if (/^18\s*-\s*36\s*mo/.test(s) || s === 'tiny') return 'Tiny';
+  if (/^3\s*-\s*5\s*yo/.test(s) || s === 'little') return 'Little';
+  if (/^5\s*-\s*8/.test(s) || s === 'kids' || s === 'kid') return 'Kids';
+  if (/^9\s*-\s*12\s*yo/.test(s) || s === 'star') return 'Star';
+  return 'Lainnya';
+}
+// Age group baris bergeser tidak ada di kolom Age Group (berisi 'Trial'): ambil dari Class,
+// atau dari Kids Age bila Class tidak standar (mis. Adaptive). Sama dengan halaman Class Trial.
+function nctAgeFromClass(cls, kidsAge){
+  const byClass = {baby:'Baby', tiny:'Tiny', little:'Little', kid:'Kids', kids:'Kids', star:'Star'};
+  const m = byClass[nctT(cls).toLowerCase()];
+  if (m) return m;
+  const x = /(\d+(?:[.,]\d+)?)\s*(tahun|thn|th|bulan|bln|mo|yo|y)\b/i.exec(nctT(kidsAge));
+  if (!x) return 'Lainnya';
+  const n = Number(x[1].replace(',', '.'));
+  const mo = /^(tahun|thn|th|yo|y)/i.test(x[2]) ? n * 12 : n;
+  return mo < 18 ? 'Baby' : mo <= 36 ? 'Tiny' : mo < 60 ? 'Little' : mo < 108 ? 'Kids' : mo < 156 ? 'Star' : 'Lainnya';
+}
+function nctFee(v){
+  const s = nctT(v).toLowerCase();
+  if (!s) return '';
+  if (/^regis(t)? fee only$/.test(s)) return 'dp';
+  if (/^(regis \+ )?member fee$/.test(s) || /^regis(t)? fee \+ member( fee)?$/.test(s)) return 'rf';
+  return '';
+}
+async function nctRows(from, to){
+  const tq = `select * where B >= date '${from}' and B <= date '${to}'`;
+  const url = `https://docs.google.com/spreadsheets/d/${NCT_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(NCT_SHEET)}&tq=${encodeURIComponent(tq)}`;
+  const res = await fetch(url, {cache:'no-store', credentials:'omit'});
+  if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), {code:'gviz'});
+  const rows = parseCSV(await res.text());
+  if (/^#REF/i.test(nctT((rows[0] || [])[0]))) throw Object.assign(new Error('#REF'), {code:'ref'});
+  const head = (rows[0] || []).map(h => nctT(h).toLowerCase());
+  const col = (...names) => { for (const n of names){ const j = head.indexOf(n); if (j >= 0) return j; } return -1; };
+  const ix = {c:col('center'), d:col('date','tanggal'), cl:col('class'), a:col('age group'), ph:col('phone no'), pa:col('parents name'), ka:col('kids age'), sa:col('* sa'), su:col('* show up'), fee:col('* type of paid fee'), amt:col('paid amount'), rsn:col('* reasons not dp'), eng:col('parent engagement during pitching')};
+  if (ix.c < 0 || ix.d < 0 || ix.sa < 0) throw Object.assign(new Error('format'), {code:'format'});
+  const out = [], seen = new Set();
+  for (const r of rows.slice(1)){
+    const cells = r.map(nctT);
+    if (!cells.some(Boolean)) continue;
+    const k = cells.join('\u0001');
+    if (seen.has(k)) continue;   // ekspor ganda di sheet: baris identik cukup dihitung sekali
+    seen.add(k);
+    const d = nctIso(cells[ix.d]);
+    if (!d || d < from || d > to) continue;
+    const c = cells[ix.c].toUpperCase();
+    const sh = !cells[ix.ph] && (NCT_PHONE_RE.test(cells[ix.pa] || '') || (NCT_AGE_RE.test(cells[ix.sa] || '') && !NCT_AGE_RE.test(cells[ix.ka] || '')));
+    const at = j => j < 0 ? '' : (cells[(sh && ix.ph >= 0 && j >= ix.ph) ? j + 1 : j] || '');
+    let fee = nctFee(at(ix.fee));
+    if (!fee && sh && ix.amt >= 0){   // baris bergeser: Paid Amount di Q (< Rp1,5 jt = DP, >= Rp1,5 jt = Full)
+      const a = sheetNum(at(ix.amt));
+      if (a != null && a > 0) fee = a < 1500000 ? 'dp' : 'rf';
+    }
+    const su = at(ix.su).toUpperCase();
+    out.push({
+      c, d, sa:at(ix.sa), su:su === 'TRUE', ns:su === 'FALSE', fee,
+      age: sh ? nctAgeFromClass(cells[ix.cl], at(ix.ka)) : nctAgeName(cells[ix.a]),
+      rsn:at(ix.rsn), eng:at(ix.eng)
+    });
+  }
+  return out;
+}
+
 /* ---------- Data murid (privat) ---------- */
 // Nama murid tidak lewat feed publik: halaman bertanya ke web app Apps Script di Exboard (docs/student/Code.gs),
 // yang hanya membalas bila PIN benar. Dikirim tanpa akun Google (credentials: omit), jadi tidak terpengaruh
@@ -349,6 +439,6 @@ function mountCM(pageId){
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
 }
 
-window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, SA_ENTRIES, saRosterFor, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, center, centerChips, mountNav, mountCM, mountAreaPicker, font,
+window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, SA_ENTRIES, saRosterFor, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, nctRows, center, centerChips, mountNav, mountCM, mountAreaPicker, font,
   PIN_KEY, privateApi, isPinErr};
 })();

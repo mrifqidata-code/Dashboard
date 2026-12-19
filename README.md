@@ -10,7 +10,7 @@ mendapat MKS sekali; kalau MKS tidak dicentang lalu disimpan, pilihan itu dihorm
 dicentang disembunyikan dari tab, filter, dan total "Semua center" — datanya tetap ada di feed, jadi tinggal
 dicentang lagi kalau perlu. Tombol **Bawaan** mengembalikan daftar awal.
 Roster SA tetap di `assets/shell.js` (`SA_ROSTER`), termasuk center baru **MKS** (Ainil, Indiva, Ety). Ety
-tercatat di TMP (data lama) dan MKS; baris Register Trial dicocokkan ke center barisnya, jadi data TMP tetap
+tercatat di TMP (data lama) dan MKS; baris New Class Trial dicocokkan ke center barisnya, jadi data TMP tetap
 di TMP dan data MKS masuk MKS.
 
 | Kategori | Sub-menu | Folder | Sumber data |
@@ -22,11 +22,11 @@ di TMP dan data MKS masuk MKS.
 | | Retention (cohort, status follow-up, tren, alasan churn) | `center/retention/` | Feed Dashboard Tambahan (tab 03) |
 | | Cash & Piutang › Ringkasan (penerimaan, piutang, cash bertahap) | `center/cash/` | Feed Dashboard Tambahan (tab 12) |
 | | Cash & Piutang › Cash Bertahap (jatuh tempo bulan ini, tunggakan, status cicilan, sisa tagihan, daftar murid perlu ditagih) | `center/cash/bertahap/` | Feed Cash Bertahap v3 (tab CB Tracker + 16 Cash Bertahap, rumus di `docs/feed-cash-bertahap.md`); daftar nama lewat Apps Script ber-PIN (`docs/student/`) |
-| **Student Advisor** | Acquisition (CVR SU→Paid, CVR Baby Tiny, Full Pay Rate, FP SD, Revenue) | `sa/` | Feed Acquisition SA (tab 02B) + Exboard mentah untuk periode lain |
+| **Student Advisor** | Acquisition (CVR SU→Paid, CVR Baby Tiny, Full Pay Rate, FP SD, Revenue) | `sa/` | Exboard tab **New Class Trial** (SA = kolom J `* SA`; Student Database & Revenue Record untuk FP SD & revenue) |
 | | Retention per SA Retention (SAR) | `sa/retention/` | Feed Dashboard Tambahan (tab 03) |
 | | PIP (band & status PIP / Watch / OK per advisor) | `sa/pip/` | Feed Dashboard Tambahan (tab 05) |
-| | Weekly per SA (show up, CVR SU→Paid, DP → FP, P-Band; subtotal per bulan + total periode) | `sa/weekly/` | Register Trial (Exboard) |
-| | SUNP per SA (alasan belum DP × advisor, mingguan/bulanan) | `sa/sunp/` | Register Trial (Exboard) |
+| | Weekly per SA (show up, CVR SU→Paid, DP → FP, P-Band; subtotal per bulan + total periode) | `sa/weekly/` | Exboard tab **New Class Trial** (SA = kolom J) |
+| | SUNP per SA (alasan belum DP → advisor, mingguan/bulanan) | `sa/sunp/` | Exboard tab **New Class Trial** (SA = kolom J) |
 | **Kelas** | Slot Map (klik slot → coach yang tersedia di jam itu) | `kelas/` | Feed Slot Map (Reguler Class Availability) |
 | | Utilisasi per age group & hari, headroom, kelas trial | `kelas/utilisasi/` | Feed Dashboard Tambahan (tab 08) |
 | | Coach (beban murid, sesi per hari, level murid) | `kelas/coach/` | Feed Dashboard Tambahan (tab 11, dan tabel G tab 08) |
@@ -76,18 +76,23 @@ Kalau dibuka lewat claude.ai (artifact), Slot Map (`kelas/`) tetap membaca lewat
   pengaturan threshold tetap di dashboard Rekap Mingguan Area di claude.ai.
 - Threshold status memakai nilai bawaan (Acquisition/Revenue hijau ≥100%, merah <90%; CVR hijau ≥45%, merah <35%;
   DP → FP hijau ≥80%, merah <70%).
-- Revenue di tab 02B Acquisition SA tercatat dalam ribuan rupiah; halaman SA mengalikannya ×1.000.
+- Revenue halaman SA diambil dari tab **Revenue Record** (rincian per center & SA, sudah dalam rupiah);
+  FP SD dari tab **Student Database** (Status = Full, dicocokkan ke center & SA).
+- Halaman SA (Acquisition, Weekly, SUNP) membaca tab **New Class Trial** di Exboard; nama SA diambil dari
+  kolom **J (`* SA`)**. Baris identik persis (ekspor ganda) dihitung sekali; baris bergeser (sejak 18 Des 2026)
+  dideteksi per baris dan dibaca seperti halaman Class Trial (SA pindah ke K, Show up ke O, fee ke P/Paid
+  Amount Q, Reasons ke V, Parent Engagement ke AA, age group dari Class). Semua show up (`N = true`) dan
+  semua paid (DP/Full) dihitung, termasuk Cross Poll dan 9–12 Yo.
 - Halaman SA punya pilihan periode **Harian / Mingguan / Bulanan** (minggu ISO Senin–Minggu) dengan navigasi
-  ‹ › dan tombol Hari ini/Terbaru. Bulan Reporting Month di Exboard memakai angka feed 02B apa adanya;
-  periode lain dihitung langsung dari tab mentah Exboard lewat query gviz publik dengan rumus yang sama
-  (Register Trial untuk funnel & age group, Student Database Status=Full untuk FP SD, Revenue Record untuk
-  revenue). Sel Tanggal Full Payment berformat teks dibaca toleran.
-- Aturan 02B yang mengecualikan **Cross Poll** dan **9–12 Yo** tidak dipakai lagi: semua show up (`N = true`)
-  dan semua paid (DP/Full) dihitung di halaman SA, Weekly, dan SUNP. Halaman center (Acquisition, SUNP)
-  membaca feed rekap dari Exboard, jadi angkanya mengikuti rumus feed di sheet tersebut.
+  ‹ › dan tombol Hari ini/Terbaru. Semua periode dihitung langsung dari tab mentah Exboard lewat query gviz
+  publik: New Class Trial (funnel & age group), Student Database Status=Full (FP SD), Revenue Record (revenue).
+  Sel Tanggal Full Payment berformat teks dibaca toleran.
+- Halaman center (Acquisition, SUNP) membaca feed rekap dari Exboard, jadi angkanya mengikuti rumus feed di
+  sheet tersebut. Aturan 02B yang mengecualikan **Cross Poll** dan **9–12 Yo** tidak dipakai di halaman SA,
+  Weekly, dan SUNP: semua show up dan semua paid (DP/Full) dihitung.
 - Warna di halaman SA: CVR / CVR Baby Tiny / Full Pay Rate hijau bila ≥ rata-rata area, merah bila 30% di bawahnya.
-- CVR Baby Tiny = (paid Baby + paid Tiny) / (show up Baby + show up Tiny), dari bagian B tab 02B
-  (paid per segmen = show up × CVR segmen). Kolom BT di sheet tidak dipakai karena pembaginya berbeda.
+- CVR Baby Tiny = (paid Baby + paid Tiny) / (show up Baby + show up Tiny), dihitung dari baris New Class Trial
+  (paid = Paid DP atau Paid Full, age group dari kolom Age Group / Class untuk baris bergeser).
 - Rekap: opsi Revenue **Semua / Tanpa cicilan & pelunasan** (di atas pilihan center) berlaku untuk harian, mingguan dan
   bulanan. "Tanpa" mengeluarkan transaksi Revenue Record bertipe Cash Bertahap: Cicilan dan Cash Bertahap: Pelunasan;
   akad tetap dihitung dan target revenue tetap sama. Butuh kolom Revenue CB Cicilan / Pelunasan di Feed Harian.
