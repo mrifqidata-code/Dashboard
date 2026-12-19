@@ -79,7 +79,10 @@ Kalau dibuka lewat claude.ai (artifact), Slot Map (`kelas/`) tetap membaca lewat
 - Revenue halaman SA diambil dari tab **Revenue Record** (rincian per center & SA, sudah dalam rupiah);
   FP SD dari tab **Student Database** (Status = Full, dicocokkan ke center & SA).
 - Halaman SA (Acquisition, Weekly, SUNP) membaca tab **New Class Trial** di Exboard; nama SA diambil dari
-  kolom **J (`* SA`)**. Baris identik persis (ekspor ganda) dihitung sekali; baris bergeser (sejak 18 Des 2026)
+  kolom **J (`* SA`)**. Semua nama SA di kolom J dihitung, termasuk yang tidak ada di roster resmi, di center
+  mana pun barisnya berada (satu nama = satu SA lintas center; untuk pengelompokan, center = center dengan
+  baris terbanyak). Placeholder seperti `Other`/`Reschedule` dilewati; baris tanpa nama SA tidak dihitung.
+  Baris identik persis (ekspor ganda) dihitung sekali; baris bergeser (sejak 18 Des 2026)
   dideteksi per baris dan dibaca seperti halaman Class Trial (SA pindah ke K, Show up ke O, fee ke P/Paid
   Amount Q, Reasons ke V, Parent Engagement ke AA, age group dari Class). Semua show up (`N = true`) dan
   semua paid (DP/Full) dihitung, termasuk Cross Poll dan 9–12 Yo.

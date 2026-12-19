@@ -120,16 +120,16 @@ const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab 
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
 const MIN_MONTH = '2026-05';                 // awal data New Class Trial
 const MIN_DAY = MIN_MONTH + '-01';
-const CACHE_KEY = 'saSunp.cache.v5';
+const CACHE_KEY = 'saSunp.cache.v6';
 const UI_KEY = 'saSunp.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 const EMPTY = '(belum diisi)';
-// Roster SA per center - satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
-// Nama yang tercatat di lebih dari satu center (mis. Ety di TMP & MKS) dicocokkan ke center barisnya.
-const ROSTER = DA.SA_ROSTER;
+// Roster resmi SA (DA.SA_ENTRIES di shell.js): nama yang tercatat di lebih dari satu center (mis. Ety di
+// TMP & MKS) dicocokkan ke center barisnya. Nama SA di luar roster tetap dihitung lewat DA.saDynamic
+// (satu nama = satu SA, lintas center).
 const ROSTER_ENTRIES = DA.SA_ENTRIES;
-// Halaman Center Manager: semua center roster, tanpa pemilih Area.
-const CENTERS = DA.AREA_KNOWN.filter(c => ROSTER[c]);
+// Halaman Center Manager: semua center, tanpa pemilih Area.
+const CENTERS = DA.AREA_KNOWN;
 const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)',MKS:'var(--s9)'};
 const MON3 = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -223,9 +223,12 @@ function newSa(meta){
 }
 function aggregate(rows){
   const byKey = new Map();
+  const dyn = DA.saDynamic(rows);
+  const dynBy = new Map(dyn.map(m => [m.name.toLowerCase(), m]));
+  const metaOf = (name, center) => DA.saRosterFor(name, center) || dynBy.get(String(name||'').replace(/\s+/g,' ').trim().toLowerCase()) || null;
   for (const r of rows){
-    const meta = DA.saRosterFor(r.sa, r.c);
-    if (!meta) continue;                                     // hanya SA di roster
+    const meta = metaOf(r.sa, r.c);
+    if (!meta) continue;                                     // hanya baris dengan nama SA
     const date = r.d;
     if (!date || date < MIN_DAY || date > TODAY) continue;
     const show = r.su;   // semua show up, termasuk Cross Poll dan 9-12 Yo
@@ -246,7 +249,8 @@ function aggregate(rows){
   }
   const pack = map => { const o = {}; map.forEach((b, k) => { o[k] = {su:b.su, sunp:b.sunp, reasons:Object.assign({}, b.reasons)}; }); return o; };
   const out = [];
-  ROSTER_ENTRIES.forEach(meta => {
+  // SA di luar roster hanya ditampilkan bila punya show up pada rentang ini.
+  ROSTER_ENTRIES.concat(dyn.filter(m => byKey.has(m.key))).forEach(meta => {
     const s = byKey.get(meta.key);
     out.push({name:meta.name, center:meta.center, order:meta.order,
       weeks: s ? pack(s.weeks) : {}, months: s ? pack(s.months) : {}});
@@ -380,7 +384,7 @@ function renderFoot(n){
   const parts = [];
   if (data) parts.push(`<span>${n} SA ditampilkan · ${esc(periodLabel())} · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
   parts.push(`<span>Sumber: tab <b>New Class Trial</b> di Exboard (SA = kolom J <b>* SA</b>). SUNP = show up tanpa DP/Full; semua show up dihitung, termasuk <b>Cross Poll</b> dan <b>9–12 Yo</b>. Angka = jumlah anak per alasan; baris &quot;(belum diisi)&quot; = alasan belum diisi SA. Baris duplikat persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca.</span>`);
-  parts.push(`<span>Nama & center mengikuti roster tetap; baris tanpa nama SA roster tidak dihitung.</span>`);
+  parts.push(`<span>Semua nama SA di kolom J dihitung, termasuk yang di luar roster, di center mana pun barisnya berada (satu nama = satu SA); baris tanpa nama SA tetap dilewati.</span>`);
   $('#foot').innerHTML = parts.join('');
 }
 

@@ -134,15 +134,15 @@ DA.mountNav('sa-weekly');
 const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab New Class Trial
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
 const MIN_MONTH = '2026-05';                 // awal data New Class Trial
-const CACHE_KEY = 'saWeekly.cache.v8';
+const CACHE_KEY = 'saWeekly.cache.v9';
 const UI_KEY = 'saWeekly.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
-// Roster SA per center — satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
-// Nama yang tercatat di lebih dari satu center (mis. Ety di TMP & MKS) dicocokkan ke center barisnya.
-const ROSTER = DA.SA_ROSTER;
+// Roster resmi SA (DA.SA_ENTRIES di shell.js): nama yang tercatat di lebih dari satu center (mis. Ety di
+// TMP & MKS) dicocokkan ke center barisnya. Nama SA di luar roster tetap dihitung lewat DA.saDynamic
+// (satu nama = satu SA, lintas center).
 const ROSTER_ENTRIES = DA.SA_ENTRIES;
-// Area picker tetap berlaku: center roster yang tidak masuk "Area saya" tidak ditampilkan.
-const CENTERS = DA.centers().filter(c => ROSTER[c]);
+// Area picker berlaku untuk semua center; center tanpa roster resmi (mis. PDP/PLT) muncul bila ada SA-nya.
+const CENTERS = DA.centers();
 const METRICS = {
   su:   {label:'Show Up'},
   cvr:  {label:'CVR SU→Paid'},
@@ -213,8 +213,6 @@ function weekRangeLong(mon, sun){
 }
 
 /* ================= Nama SA ================= */
-// Nama dicocokkan tanpa peduli huruf besar/kecil & spasi di ujung, hanya ke ROSTER.
-const rosterOf = (name, center) => DA.saRosterFor(name, center);
 
 /* ================= Rencana minggu ================= */
 function weekPlan(){
@@ -258,9 +256,12 @@ async function gvizCsv(sheet, tq){
 function aggregate(rows){
   const byName = new Map(), wkCache = new Map();
   const wkOf = d => { let w = wkCache.get(d); if (!w){ w = isoWeekOf(d); wkCache.set(d, w); } return w; };
+  const dyn = DA.saDynamic(rows);
+  const dynBy = new Map(dyn.map(m => [m.name.toLowerCase(), m]));
+  const metaOf = (name, center) => DA.saRosterFor(name, center) || dynBy.get(String(name||'').replace(/\s+/g,' ').trim().toLowerCase()) || null;
   for (const r of rows){
-    const meta = DA.saRosterFor(r.sa, r.c);
-    if (!meta) continue;                                     // hanya SA di roster
+    const meta = metaOf(r.sa, r.c);
+    if (!meta) continue;                                     // hanya baris dengan nama SA
     const date = r.d;
     if (!date || date < MIN_MONTH + '-01' || date > TODAY) continue;
 
@@ -283,8 +284,9 @@ function aggregate(rows){
     }
   }
   // Semua nama di roster selalu muncul (walau belum ada data pada rentang ini).
+  // SA di luar roster hanya ditampilkan bila punya show up / paid pada rentang ini.
   const out = [];
-  ROSTER_ENTRIES.forEach(meta => {
+  ROSTER_ENTRIES.concat(dyn.filter(m => byName.has(m.key))).forEach(meta => {
     const s = byName.get(meta.key), weeks = {}, months = {}, total = {su:0, dp:0, full:0};
     if (s){
       s.weeks.forEach((c, wk) => {
@@ -511,7 +513,7 @@ function renderLegend(){
 function renderFoot(n){
   const parts = [];
   if (data) parts.push(`<span>${n} SA ditampilkan · ${monthLabel(MIN_MONTH)}–${monthLabel(CUR_MONTH)} · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
-  parts.push(`<span>Sumber: tab <b>New Class Trial</b> di Exboard (SA = kolom J <b>* SA</b>, show up, tipe paid fee). Show up dihitung semua <b>N = true</b>, termasuk Cross Poll dan 9–12 Yo. Nama & center mengikuti roster tetap; baris duplikat persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca. Paid DP = Regis Fee Only; Paid Full = Regis + Member Fee / Member Fee; baris bergeser memakai Paid Amount bila jenis fee kosong.</span>`);
+  parts.push(`<span>Sumber: tab <b>New Class Trial</b> di Exboard (SA = kolom J <b>* SA</b>, show up, tipe paid fee). Semua nama SA di kolom J dihitung, termasuk yang di luar roster, di center mana pun barisnya berada (satu nama = satu SA). Show up dihitung semua <b>N = true</b>, termasuk Cross Poll dan 9–12 Yo. Baris duplikat persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca. Paid DP = Regis Fee Only; Paid Full = Regis + Member Fee / Member Fee; baris bergeser memakai Paid Amount bila jenis fee kosong.</span>`);
   $('#foot').innerHTML = parts.join('');
 }
 

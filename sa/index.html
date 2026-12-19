@@ -249,7 +249,7 @@ const SEG_MIN_SU = 3;   // segmen dianggap "juara" hanya bila show up-nya cukup
 // publik (tanpa auth): New Class Trial (SA = kolom J * SA), Student Database, dan Revenue Record.
 const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';
 const PERIOD_KEY = 'saLite.period.v1';
-const PCAL_KEY = 'saLite.pcal.v6';  // cache hasil hitung periode terakhir
+const PCAL_KEY = 'saLite.pcal.v7';  // cache hasil hitung periode terakhir
 const MIN_MONTH = '2026-05';        // awal data New Class Trial
 const MON = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -350,6 +350,7 @@ const norm = s => String(s||'').toLowerCase().replace(/\s+/g,' ').replace(/→/g
 let data = null, pulling = false, openSet = new Set();
 // Roster resmi SA (DA.SA_ENTRIES): satu nama bisa tercatat di lebih dari satu center (mis. Ety di TMP & MKS),
 // jadi baris New Class Trial dicocokkan ke center-nya lewat DA.saRosterFor(nama, center).
+// Nama SA di luar roster tetap dihitung lewat DA.saDynamic (satu nama = satu SA, lintas center).
 const roster = DA.SA_ENTRIES.map(m => ({name:m.name, center:m.center, key:m.key, order:m.order}));
 let sdRows = null;                                   // cache "Student Database" Status=Full (bebas periode)
 const calcCache = new Map();                         // kunci periode -> {sas, pulledAt}
@@ -487,7 +488,7 @@ function renderFoot(){
   const parts = [];
   if (data) parts.push(`<span>${data.sas.filter(s => CENTERS.includes(s.center)).length} SA · ditarik ${esc(fmtTime(data.pulledAt))}.</span>`);
   if (data){
-    parts.push(`<span>Sumber: dihitung langsung dari tab <b>New Class Trial</b> di Exboard (SA = kolom J <b>* SA</b>; funnel & age group), <b>Student Database</b> (FP SD), dan <b>Revenue Record</b> (revenue) untuk ${esc(data.period)}. Semua show up dihitung, termasuk Cross Poll dan 9–12 Yo. Baris duplikat persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca. Sel Tanggal Full Payment berformat teks dibaca toleran.</span>`);
+    parts.push(`<span>Sumber: dihitung langsung dari tab <b>New Class Trial</b> di Exboard (SA = kolom J <b>* SA</b>; funnel & age group), <b>Student Database</b> (FP SD), dan <b>Revenue Record</b> (revenue) untuk ${esc(data.period)}. Semua nama SA di kolom J dihitung, termasuk yang di luar roster, di center mana pun barisnya berada (satu nama = satu SA). Semua show up dihitung, termasuk Cross Poll dan 9–12 Yo. Baris duplikat persis dihitung sekali; baris bergeser (sejak 18 Des 2026) tetap terbaca. Sel Tanggal Full Payment berformat teks dibaca toleran.</span>`);
   }
   $('#foot').innerHTML = parts.join('');
 }
@@ -504,11 +505,15 @@ async function computePeriod(from, to){
     DA.nctRows(from, to),
     gvizCsv('Revenue Record', `select A, J, sum(H) where S >= date '${from}' and S <= date '${to}' group by A, J format sum(H) '0'`)
   ]);
+  const dyn = DA.saDynamic(rows);
+  const dynBy = new Map(dyn.map(m => [m.name.toLowerCase(), m]));
+  const entries = roster.concat(dyn.map(m => ({name:m.name, center:m.center, key:m.key, order:m.order})));
+  const metaOf = (name, center) => DA.saRosterFor(name, center) || dynBy.get(String(name||'').replace(/\s+/g,' ').trim().toLowerCase()) || null;
   const blank = () => ({leads:0, su:0, noShow:0, dp:0, full:0, sunp:0, z:0, fpsd:0, rev:0,
     suAge:[0,0,0,0,0], paidAge:[0,0,0,0,0], reasons:new Map()});
-  const agg = new Map(roster.map(r => [r.key, blank()]));
+  const agg = new Map(entries.map(r => [r.key, blank()]));
   for (const row of rows){
-    const meta = DA.saRosterFor(row.sa, row.c); if (!meta) continue;   // hanya SA di roster
+    const meta = metaOf(row.sa, row.c); if (!meta) continue;   // arahkan ke roster resmi atau SA dinamis
     const a = agg.get(meta.key); if (!a) continue;
     const ai = AGE_IX[row.age];
     a.leads++;
@@ -526,18 +531,18 @@ async function computePeriod(from, to){
   }
   // FP SD & revenue dicocokkan per center (nama yang sama bisa di dua center, mis. Ety di TMP & MKS).
   for (const r of sdRows){
-    const meta = DA.saRosterFor(r[1], r[0]); if (!meta) continue;
+    const meta = metaOf(r[1], r[0]); if (!meta) continue;
     const a = agg.get(meta.key); if (!a) continue;
     const d = parseDateAny(r[2]);
     if (d && d >= from && d <= to) a.fpsd++;
   }
   for (const r of parseCSV(rrCsv).slice(1)){
-    const meta = DA.saRosterFor(r[1], r[0]); if (!meta) continue;
+    const meta = metaOf(r[1], r[0]); if (!meta) continue;
     const a = agg.get(meta.key); if (!a) continue;
     a.rev += num0(r[2]);
   }
   const zero = v => v > 0 ? v : null;   // sheet menampilkan 0 sebagai "-"
-  return roster.map(r => {
+  return entries.map(r => {
     const a = agg.get(r.key);
     const total = a.dp + a.full, suBT = a.suAge[0] + a.suAge[1], paidBT = a.paidAge[0] + a.paidAge[1];
     let top = null, max = 0;
