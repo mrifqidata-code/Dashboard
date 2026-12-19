@@ -248,38 +248,6 @@ async function nctRows(from, to){
   return out;
 }
 
-/* ---------- SA di luar roster resmi ----------
-   Tab SA mengikuti kolom J (* SA): nama SA yang tidak ada di roster tetap dihitung,
-   di center mana pun barisnya berada. Satu nama = satu SA (lintas center; center untuk
-   pengelompokan = center dengan baris terbanyak). Placeholder seperti "Other"/"Reschedule"
-   bukan nama SA dan dilewati. */
-const SA_JUNK = new Set(['sa','other','others','confirmed','reschedule','rescheduled','cancel','cancelled','trial','admin','none','n/a','-','ec crosspoll','crosspoll']);
-function saDynName(v){
-  const s = nctT(v);
-  return s && !SA_JUNK.has(s.toLowerCase()) ? s : '';
-}
-function saDynamic(rows){
-  const by = new Map();
-  for (const r of rows){
-    const nm = saDynName(r.sa); if (!nm) continue;
-    const low = nm.toLowerCase();
-    if (SA_INDEX.has(low)) continue;      // sudah tercantum di roster resmi
-    let e = by.get(low);
-    if (!e){ e = {names:new Map(), centers:new Map()}; by.set(low, e); }
-    e.names.set(nm, (e.names.get(nm) || 0) + 1);
-    const c = nctT(r.c).toUpperCase() || 'LAINNYA';
-    e.centers.set(c, (e.centers.get(c) || 0) + 1);
-  }
-  const pick = m => [...m.entries()].sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))[0][0];
-  const out = [];
-  by.forEach((e, low) => {
-    out.push({name:pick(e.names), center:pick(e.centers), key:'dyn|' + low, order:0, dyn:true});
-  });
-  out.sort((a, b) => a.name.localeCompare(b.name));
-  out.forEach((e, i) => { e.order = 1000 + i; });
-  return out;
-}
-
 /* ---------- Data murid (privat) ---------- */
 // Nama murid tidak lewat feed publik: halaman bertanya ke web app Apps Script di Exboard (docs/student/Code.gs),
 // yang hanya membalas bila PIN benar. Dikirim tanpa akun Google (credentials: omit), jadi tidak terpengaruh
@@ -471,6 +439,6 @@ function mountCM(pageId){
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
 }
 
-window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, SA_ENTRIES, saRosterFor, saDynamic, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, nctRows, center, centerChips, mountNav, mountCM, mountAreaPicker, font,
+window.DA = {ROOT, CENTERS, centers, areas, AREA_DEFAULT, AREA_KNOWN, SA_ROSTER, SA_ENTRIES, saRosterFor, NAV, esc, lsGet, lsSet, fmtTime, parseCSV, sheetNum, fetchPublicCsv, nctRows, center, centerChips, mountNav, mountCM, mountAreaPicker, font,
   PIN_KEY, privateApi, isPinErr};
 })();
