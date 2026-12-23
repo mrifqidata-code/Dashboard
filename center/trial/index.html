@@ -50,21 +50,24 @@
 const R = DA.report, {esc} = DA;
 const $ = s => document.querySelector(s);
 DA.mountNav('center-trial');
-const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.trial.v4', sheet:'New Class Trial'};
-const AGE_KEY = 'dashboardApp.trialAge', TIME_KEY = 'dashboardApp.trialTime', SRC_KEY = 'dashboardApp.trialSource';
+const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.trial.v5', sheet:'New Class Trial'};
+const AGE_KEY = 'dashboardApp.trialAge', TIME_KEY = 'dashboardApp.trialTime', SRC_KEY = 'dashboardApp.trialSource', SN_KEY = 'dashboardApp.trialSN';
+const SN_NAMES = ['Dengan SN', 'Tanpa SN'];
+const SN_RE = /\bSN\b|special\s*needs?/i;
 // Sumber lead = kolom Class di sheet Class Trial; bisa dipilih lebih dari satu.
-const SRC_NAMES = ['Reguler', 'Crosspol', 'Star'];
-const SRC_DEFAULT = ['Reguler', 'Star'];   // bawaan: semua trial non-crosspol
+const SRC_NAMES = ['Reguler', 'Crosspol', 'Star', 'Adaptive'];
+const SRC_DEFAULT = ['Reguler', 'Star', 'Adaptive'];   // bawaan: semua trial non-crosspol
 const P = R.period('dashboardApp.trialRange', () => view.redraw());
-$('#cChips').insertAdjacentHTML('afterend', '<div class="cbar" id="sChips" hidden></div><div class="cbar" id="aChips"></div><div class="cbar" id="tChips" hidden></div>');
-let center = DA.center.get(), age = 'ALL', time = 'ALL', srcSel = SRC_DEFAULT.slice();
+$('#cChips').insertAdjacentHTML('afterend', '<div class="cbar" id="sChips" hidden></div><div class="cbar" id="snChips"></div><div class="cbar" id="aChips"></div><div class="cbar" id="tChips" hidden></div>');
+let center = DA.center.get(), age = 'ALL', time = 'ALL', srcSel = SRC_DEFAULT.slice(), sn = 'ALL';
 
 // Feed: tab 'New Class Trial' di Exboard (satu baris per peserta). Baris duplikat persis dihitung sekali.
-// Kolom "Class" menentukan sumber lead: Swim Crosspoll = Crosspol, Star = Star, lainnya (kelas umur / Swim / kosong) = Reguler.
+// Kolom "Class" menentukan sumber lead: Swim Crosspoll = Crosspol, Star = Star, Adaptive = Adaptive, lainnya (kelas umur / Swim / kosong) = Reguler.
 function srcName(v){
   const s = R.T(v).toLowerCase();
   if (/cross ?poll/.test(s)) return 'Crosspol';
   if (/^star$/.test(s)) return 'Star';
+  if (/adaptive/.test(s)) return 'Adaptive';
   return 'Reguler';
 }
 function feeKind(v){
@@ -103,7 +106,7 @@ function parse(text){
   if (/^#REF/i.test(first)) return 'ref';
   const head = (rows[0] || []).map(h => R.T(h).toLowerCase());
   const col = (...names) => { for (const n of names){ const j = head.indexOf(n); if (j >= 0) return j; } return -1; };
-  const ix = {c: col('center'), d: col('date','tanggal'), t: col('time','jam'), cl: col('class'), a: col('age group'), ph: col('phone no'), pa: col('parents name'), ki: col('kids name'), ka: col('kids age'), sa: col('* sa'), st: col('status'), su: col('* show up'), fee: col('* type of paid fee'), amt: col('paid amount')};
+  const ix = {c: col('center'), d: col('date','tanggal'), t: col('time','jam'), cl: col('class'), a: col('age group'), ph: col('phone no'), pa: col('parents name'), ki: col('kids name'), ka: col('kids age'), sa: col('* sa'), st: col('status'), su: col('* show up'), fee: col('* type of paid fee'), amt: col('paid amount'), notes: col('* notes','notes'), concern: head.findIndex(h => h.startsWith('concern parent'))};
   if (ix.c < 0 || ix.d < 0) return '!<b>Kolom Center/Tanggal tidak ditemukan di tab New Class Trial.</b>';
   const out = [], seen = new Set();
   for (const r of rows.slice(1)){
@@ -133,7 +136,8 @@ function parse(text){
       su: at(ix.su) >= 0 && R.T(r[at(ix.su)]).toUpperCase() === 'TRUE' ? 1 : 0,
       dp: fee === 'dp' ? 1 : 0,
       rf: fee === 'rf' ? 1 : 0,
-      tp: fee ? 1 : 0
+      tp: fee ? 1 : 0,
+      sn: (at(ix.notes) >= 0 && SN_RE.test(R.T(r[at(ix.notes)]))) || (at(ix.concern) >= 0 && SN_RE.test(R.T(r[at(ix.concern)]))) ? 1 : 0
     });
   }
   return {ct: out};
@@ -172,12 +176,14 @@ const cells = t => [R.fmt(t.bk,0), R.fmt(t.cf,0), R.fmt(t.su,0), R.fmt(t.dp,0), 
 const tones = t => ['','','','','','','', cvrTone(pct(t.tp, t.su))];   // warna hanya di kolom CVR
 const line = (label, t, cls) => ({cls: cls || '', cells: [label].concat(cells(t)), tones: [''].concat(tones(t))});
 
-const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = Trial Date di tab New Class Trial. Show up = kolom N (* Show Up) bernilai TRUE. Paid DP = kolom O (* Type of Paid Fee) bernilai Regis Fee Only. Paid Full = kolom O bernilai Regis + Member Fee atau Member Fee. Total paid = Paid DP + Paid Full; CVR = Total paid ÷ Show up. Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Data dari tab "New Class Trial" di Exboard (satu baris per peserta; baris duplikat persis dihitung sekali). Sumber lead dari kolom Class: Reguler = kelas umur/Swim, Crosspol = Swim Crosspoll, Star = Star. Baris baru (sejak 18 Des 2026) bergeser 1 kolom mulai F (F kosong, G=Phone No): Show up dibaca dari O, Paid DP/Paid Full dari kolom P atau Paid Amount Q (< Rp1,5 jt = DP, >= Rp1,5 jt = Full), age group dari Class. Confirmed = Status Confirmed. Show up rate = Show up ÷ Booking.'});
+const view = R.start({feed: FEED, parse, render, foot: 'Tanggal = Trial Date di tab New Class Trial. Show up = kolom N (* Show Up) bernilai TRUE. Paid DP = kolom O (* Type of Paid Fee) bernilai Regis Fee Only. Paid Full = kolom O bernilai Regis + Member Fee atau Member Fee. Total paid = Paid DP + Paid Full; CVR = Total paid ÷ Show up. Age group: Baby 6–17 bln, Tiny 18–36 bln, Little 3–5 th, Kids 5–8+ th, Star 9–12 th. Data dari tab "New Class Trial" di Exboard (satu baris per peserta; baris duplikat persis dihitung sekali). Sumber lead dari kolom Class: Reguler = kelas umur/Swim, Crosspol = Swim Crosspoll, Star = Star, Adaptive = Adaptive. Filter SN membaca kolom * Notes (kata kunci: "SN", "Special Need", "Special Needs"). Baris baru (sejak 18 Des 2026) bergeser 1 kolom mulai F (F kosong, G=Phone No): Show up dibaca dari O, Paid DP/Paid Full dari kolom P atau Paid Amount Q (< Rp1,5 jt = DP, >= Rp1,5 jt = Full), age group dari Class. Confirmed = Status Confirmed. Show up rate = Show up ÷ Booking.'});
 
 function render(data){
   center = DA.centerChips($('#cChips'), DA.CENTERS, c => { center = c; view.redraw(); });
   srcSel = sourceChips($('#sChips'), () => view.redraw());
-  const all = data.ct.filter(x => srcSel.includes(x.s));
+  sn = R.pickChips($('#snChips'), SN_NAMES, SN_KEY, {all:'Semua (SN)', aria:'Filter Special Needs'}, () => view.redraw());
+  const fSN = x => sn === 'ALL' || (sn === 'Dengan SN' ? x.sn === 1 : x.sn === 0);
+  const all = data.ct.filter(x => srcSel.includes(x.s) && fSN(x));
   const ages = [...new Set(all.map(x => x.a))].sort(R.ageSort);
   age = R.ageChips($('#aChips'), ages, AGE_KEY, () => view.redraw());
   // Jam sesi; baris chip hanya muncul bila feed sudah punya kolom Jam
@@ -192,7 +198,7 @@ function render(data){
   const inRange = all.filter(x => x.d >= P.from && x.d <= P.to);
   const inScope = inRange.filter(x => fC(x) && fA(x) && fT(x));
   const srcLabel = srcSel.length === SRC_NAMES.length ? 'semua sumber' : srcSel.map(n => n.toLowerCase()).join(' + ');
-  const scopeLabel = [center==='ALL' ? 'Semua center' : center, age==='ALL' ? '' : age, time==='ALL' ? '' : 'jam ' + time, srcLabel].filter(Boolean).join(' · ');
+  const scopeLabel = [center==='ALL' ? 'Semua center' : center, age==='ALL' ? '' : age, time==='ALL' ? '' : 'jam ' + time, sn==='ALL' ? '' : sn.toLowerCase(), srcLabel].filter(Boolean).join(' · ');
   $('#sub').textContent = `${P.label()} · ${scopeLabel}`;
   if (!inScope.length){
     const span = dates.length ? ` Data tersedia ${R.niceDate(dates[0])} – ${R.niceDate(dates[dates.length-1])}.` : '';

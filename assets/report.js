@@ -121,7 +121,10 @@ const monthLabel = k => `${MON[Number(k.slice(5,7))-1]} ${k.slice(0,4)}`;
 function toIso(s){
   s = T(s); let m;
   if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return `${m[1]}-${m[2]}-${m[3]}`;
-  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) return `${m[3]}-${pad2(m[1])}-${pad2(m[2])}`;
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))){
+    const a = Number(m[1]), b = Number(m[2]);
+    return a > 12 ? `${m[3]}-${pad2(b)}-${pad2(a)}` : `${m[3]}-${pad2(a)}-${pad2(b)}`;
+  }
   if ((m = /^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})$/.exec(s))){
     const k = MON_EN3.indexOf(m[2].slice(0,3).toLowerCase());
     return k >= 0 ? `${m[3]}-${pad2(k+1)}-${pad2(m[1])}` : null;

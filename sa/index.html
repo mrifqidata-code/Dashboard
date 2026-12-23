@@ -249,7 +249,7 @@ const SEG_MIN_SU = 3;   // segmen dianggap "juara" hanya bila show up-nya cukup
 // publik (tanpa auth): New Class Trial (SA = kolom J * SA), Student Database, dan Revenue Record.
 const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';
 const PERIOD_KEY = 'saLite.period.v1';
-const PCAL_KEY = 'saLite.pcal.v6';  // cache hasil hitung periode terakhir
+const PCAL_KEY = 'saLite.pcal.v7';  // cache hasil hitung periode terakhir
 const MIN_MONTH = '2026-05';        // awal data New Class Trial
 const MON = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -339,7 +339,7 @@ function parseDateAny(s){
 }
 async function gvizCsv(sheet, tq){
   const url = `https://docs.google.com/spreadsheets/d/${EX_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&tq=${encodeURIComponent(tq)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, {cache:'no-store', credentials:'omit'});
   if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), {code:'gviz'});
   return res.text();
 }

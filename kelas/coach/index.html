@@ -68,8 +68,8 @@ function render(secs){
   const isPct = m => /%|rate|porsi|rata-rata/i.test(mname(m));
   const val = (t, m) => t ? ((c === 'ALL' && !isPct(m)) ? t.sum(m, DA.CENTERS) : t.val(m, c)) : null;
   const rw = val(A, /^Murid sisa sesi/i);
-  const konsumsi = c === 'ALL' ? (() => { const tp = A.sum(/^Sesi terpakai/i, DA.CENTERS), tt = A.sum(/^Total sesi terjual/i, DA.CENTERS); return tp != null && tt ? tp / tt * 100 : null; })() : val(A, /^% Konsumsi sesi/i);
-  const rwPct = c === 'ALL' ? (() => { const n = A.sum(/^Murid sisa sesi/i, DA.CENTERS), d = A.sum(/^Murid aktif/i, DA.CENTERS); return n != null && d ? n / d * 100 : null; })() : val(A, /^% murid di renewal/i);
+  const konsumsi = c === 'ALL' ? (A ? (() => { const tp = A.sum(/^Sesi terpakai/i, DA.CENTERS), tt = A.sum(/^Total sesi terjual/i, DA.CENTERS); return tp != null && tt ? tp / tt * 100 : null; })() : null) : val(A, /^% Konsumsi sesi/i);
+  const rwPct = c === 'ALL' ? (A ? (() => { const n = A.sum(/^Murid sisa sesi/i, DA.CENTERS), d = A.sum(/^Murid aktif/i, DA.CENTERS); return n != null && d ? n / d * 100 : null; })() : null) : val(A, /^% murid di renewal/i);
   let html = `<div class="kpis">
     ${R.kpi('Murid aktif', R.fmt(val(A, /^Murid aktif/i),0), `${R.fmt(val(A, /^Murid Not Started/i),0)} belum mulai`)}
     ${R.kpi('Konsumsi sesi', R.fmtPct(konsumsi), `rata-rata sisa ${R.fmt(val(A, /^Rata-rata sisa sesi/i))} sesi/murid`)}
@@ -101,7 +101,7 @@ function render(secs){
     G.rows.forEach(r => {
       const cn = G.get(r,'Center'), name = G.get(r,'Coach');
       if (cn) cur = cn;
-      if (!cur || !name || name==='-') return;
+      if (!cur || !DA.CENTERS.includes(cur) || !name || name==='-') return;
       g.push({c: cur, name, total: /semua coach/i.test(name), week: R.num(G.get(r,'Sesi / Minggu')), days: DAYS.map(d => R.num(G.get(r, d)))});
     });
     const cells = x => x.days.map(n => n==null ? '–' : R.fmt(n,0));

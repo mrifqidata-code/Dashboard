@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Center Manager · Student Advisor</title>
-<meta name="description" content="Tampilan Student Advisor untuk Center Manager: Acquisition, Weekly, dan SUNP.">
+<meta name="description" content="Tampilan Student Advisor & Source Lead untuk Center Manager: Acquisition, Weekly, SUNP, dan Source Lead.">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -50,6 +50,7 @@ iframe{flex:1 1 auto;width:100%;min-height:0;border:0;display:block;background:v
     <button type="button" role="tab" data-src="acq/" aria-current="page">Acquisition</button>
     <button type="button" role="tab" data-src="weekly/">Weekly</button>
     <button type="button" role="tab" data-src="sunp/">SUNP</button>
+    <button type="button" role="tab" data-src="source-lead/">Source Lead</button>
   </div>
 </div>
 <iframe id="view" title="Student Advisor" src="acq/?embed=1"></iframe>
@@ -57,12 +58,26 @@ iframe{flex:1 1 auto;width:100%;min-height:0;border:0;display:block;background:v
 (function(){
   'use strict';
   var view = document.getElementById('view'), tabs = document.getElementById('tabs');
-  tabs.addEventListener('click', function(e){
-    var b = e.target.closest('button[data-src]'); if (!b) return;
+  function selectTab(b, updateHash){
+    if (!b) return;
     tabs.querySelectorAll('button').forEach(function(x){ x.removeAttribute('aria-current'); });
     b.setAttribute('aria-current', 'page');
+    view.title = b.textContent.trim();
     view.src = b.dataset.src + '?embed=1';
+    if (updateHash){
+      var slug = b.dataset.src.replace(/\/$/, '');
+      try { history.replaceState(null, '', '#' + slug); } catch(e){}
+    }
+  }
+  tabs.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-src]'); if (!b) return;
+    selectTab(b, true);
   });
+  var initSlug = (location.hash || '').replace(/^#/, '').replace(/\/$/, '');
+  if (initSlug){
+    var match = tabs.querySelector('button[data-src="' + initSlug + '/"]');
+    if (match) selectTab(match, false);
+  }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(function(){});
 })();
 </script>

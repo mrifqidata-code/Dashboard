@@ -49,7 +49,10 @@ const SA_ROSTER = {
   HIB: ['Agung','Mayda','Vina','Gema','Rubi'],
   TMP: ['Ety','Fany','Sari','Algi'],
   // MKS = center baru (mulai 12 Des 2026); Ety ikut MKS dan masih tercatat di TMP untuk data lama.
-  MKS: ['Ainil','Indiva','Ety']
+  MKS: ['Ainil','Indiva','Ety'],
+  PLT: ['Aldi','Enny','Riska'],
+  // Omah ikut PDP dan juga tercatat di KWC.
+  PDP: ['Chika','Dhita','Omah']
 };
 // Indeks roster: satu nama bisa tercatat di lebih dari satu center (mis. Ety di TMP & MKS).
 // Baris Register Trial dicocokkan ke center-nya; bila center baris bukan center roster, pakai entri pertama.
@@ -174,7 +177,10 @@ const nctPad = n => String(n).padStart(2, '0');
 function nctIso(s){
   s = nctT(s); let m;
   if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return m[1] + '-' + nctPad(m[2]) + '-' + nctPad(m[3]);
-  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) return m[3] + '-' + nctPad(m[1]) + '-' + nctPad(m[2]);
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))){
+    const a = Number(m[1]), b = Number(m[2]);
+    return a > 12 ? m[3] + '-' + nctPad(b) + '-' + nctPad(a) : m[3] + '-' + nctPad(a) + '-' + nctPad(b);
+  }
   if ((m = /^(\d{1,2})[\s-]([A-Za-z]{3,})\.?[\s-](\d{4})$/.exec(s))){
     const k = NCT_MON3.indexOf(m[2].slice(0, 3).toLowerCase());
     return k >= 0 ? m[3] + '-' + nctPad(k + 1) + '-' + nctPad(m[1]) : null;
@@ -415,9 +421,10 @@ function mountNav(pageId){
    pemilih Area. Datanya tetap dari feed/Exboard pusat yang sama. */
 function mountCM(pageId){
   const TABS = [
-    {id:'acq',    label:'Acquisition', href:'cm/acq/'},
-    {id:'weekly', label:'Weekly',      href:'cm/weekly/'},
-    {id:'sunp',   label:'SUNP',        href:'cm/sunp/'}
+    {id:'acq',         label:'Acquisition', href:'cm/acq/'},
+    {id:'weekly',      label:'Weekly',      href:'cm/weekly/'},
+    {id:'sunp',        label:'SUNP',        href:'cm/sunp/'},
+    {id:'source-lead', label:'Source Lead', href:'cm/source-lead/'}
   ];
   const embed = /(?:^|[?&])embed=1(?:&|$)/.test(location.search);
   const top = document.querySelector('.top-inner');
