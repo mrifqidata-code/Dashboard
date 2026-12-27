@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EC · Sparks Music</title>
+<meta name="description" content="Performa Education Consultant (EC) Sparks Music: Ringkasan, P-Band, dan Matriks Weekly.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/music.css">
+<style>
+.subtabs{display:inline-flex;gap:4px;padding:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;margin-bottom:14px}
+.subtabs button{border:0;background:transparent;padding:7px 14px;border-radius:9px;font-weight:650;font-size:13.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.subtabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.matrix-wrap{overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+table.mx{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12px}
+.mx th,.mx td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mx tbody tr:last-child td{border-bottom:0}
+.mx thead{position:sticky;top:0;z-index:6}
+.mx thead th{background:var(--surface-2);color:var(--ink-2);border-bottom:1px solid var(--border-2)}
+.mx .ec-col{text-align:left;position:sticky;left:0;background:var(--surface);min-width:190px;max-width:240px;z-index:3;box-shadow:1px 0 0 var(--border-2);overflow:hidden;text-overflow:ellipsis}
+.mx thead .ec-col{background:var(--surface-2);z-index:9}
+.mx .ec-col small{display:block;font-size:10.5px;color:var(--muted);font-weight:500}
+.mx th.mth{text-align:center;font-weight:750;color:var(--ink);border-left:2px solid var(--border-2)}
+.mx th.wth{text-align:center;font-weight:600;min-width:60px}
+.mx th.wth b{display:block;font-size:11px}
+.mx th.wth span{display:block;font-size:9.5px;color:var(--muted);font-weight:500}
+.mx th.mstart,.mx td.mstart{border-left:2px solid var(--border-2)}
+.mx th.msum,.mx td.msum{border-left:2px solid var(--border-2);font-weight:700;background:var(--surface-2)}
+.mx th.scol,.mx td.scol{position:sticky;right:0;background:var(--surface);border-left:2px solid var(--border-2);font-weight:800;z-index:3}
+.mx thead .scol{background:var(--surface-2);z-index:9;text-align:center}
+.mx td.g{background:var(--good-bg);color:var(--good-ink);font-weight:700}
+.mx td.y{background:var(--warn-bg);color:var(--warn-ink);font-weight:700}
+.mx td.r{background:var(--crit-bg);color:var(--crit-ink);font-weight:700}
+.mx td.null{color:var(--muted)}
+.mx tr.grp td,.mx tr.grp .ec-col,.mx tr.grp .scol{background:var(--surface-2);font-weight:750}
+.mx tr.tot td,.mx tr.tot .ec-col,.mx tr.tot .scol{background:var(--accent-soft);font-weight:800}
+.ec-name b{display:block;font-size:13px;font-weight:700}
+.ec-name small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+</style>
+</head>
+<body>
+<header class="top"></header>
+
+<div class="fbar">
+  <div class="wrap fb">
+    <div class="seg" id="modeSeg" role="group" aria-label="Pilih periode">
+      <button type="button" data-m="day" aria-pressed="false">Harian</button>
+      <button type="button" data-m="week" aria-pressed="false">Mingguan</button>
+      <button type="button" data-m="month" aria-pressed="true">Bulanan</button>
+      <button type="button" data-m="all" aria-pressed="false">Semua</button>
+    </div>
+    <div class="pnav" id="pnav">
+      <button class="btn icon" id="prevBtn" type="button" aria-label="Periode sebelumnya"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span class="plab" id="pLab">—</span>
+      <input id="dSel" type="date" hidden aria-label="Pilih tanggal">
+      <button class="btn icon" id="nextBtn" type="button" aria-label="Periode berikutnya"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="seg" id="metricSeg" hidden role="group" aria-label="Pilih metrik matriks">
+      <button type="button" data-met="su" aria-pressed="true">Show Up</button>
+      <button type="button" data-met="cvr" aria-pressed="false">CVR SU→Paid</button>
+      <button type="button" data-met="dpfp" aria-pressed="false">DP → FP</button>
+      <button type="button" data-met="band" aria-pressed="false">P-Band</button>
+    </div>
+    <div class="cchips" id="cChips" role="group" aria-label="Filter center"></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="subtabs" id="viewSeg" role="tablist" aria-label="Pilih tampilan EC">
+    <button type="button" data-v="summary" aria-pressed="true">Ringkasan EC</button>
+    <button type="button" data-v="weekly" aria-pressed="false">Matriks Weekly</button>
+  </div>
+  <div class="notice info" id="snapBox" hidden></div>
+  <div class="notice err" id="errBox" hidden></div>
+  <div id="view"><div class="skel"></div><div class="skel"></div></div>
+  <div class="foot" id="foot"></div>
+</main>
+
+<script src="../assets/music.js"></script>
+<script>
+(function(){
+'use strict';
+const M = DM, {esc, fmt, fmtPct} = M;
+const $ = s => document.querySelector(s);
+M.mountShell('sa', 'EC · Sparks Music', 'PLU · PPN · SDJ · Education Consultant');
+
+const UI_KEY = 'musicApp.saUi.v1';
+let ui = Object.assign({view:'summary', mode:'month', metric:'su', sort:'cvr', center:'ALL', day:M.TODAY, week:M.isoWeekOf(M.TODAY), month:M.CUR_MONTH}, M.lsGet(UI_KEY) || {});
+let data = null, pulling = false;
+let availMonths = [], availWeeks = [], minDate = '2026-09-01', maxDate = M.TODAY;
+
+function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
+function saveUi(){ M.lsSet(UI_KEY, ui); }
+
+function periodBounds(){
+  if (ui.mode === 'all') return [minDate, maxDate, 'Sep–Des 2026 (Semua)'];
+  if (ui.mode === 'day') return [ui.day, ui.day, M.dayLabel(ui.day)];
+  if (ui.mode === 'week'){
+    const a = M.mondayOf(ui.week), b = M.addDays(a, 6);
+    return [a, b, `W${ui.week.slice(6)} · ${M.weekRangeShort(ui.week)}`];
+  }
+  const [y, mo] = ui.month.split('-').map(Number);
+  const last = new Date(y, mo, 0).getDate();
+  return [`${ui.month}-01`, `${ui.month}-${String(last).padStart(2,'0')}`, M.monthLabel(ui.month)];
+}
+
+function syncControls(){
+  const isWeekly = ui.view === 'weekly';
+  document.querySelectorAll('#viewSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === ui.view)));
+  document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === ui.mode)));
+  document.querySelectorAll('#metricSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.met === ui.metric)));
+  $('#modeSeg').hidden = isWeekly;
+  $('#pnav').hidden = isWeekly || ui.mode === 'all';
+  $('#metricSeg').hidden = !isWeekly;
+  M.centerChips($('#cChips'), ui.center, c => { ui.center = c; saveUi(); render(); });
+
+  if (!isWeekly && ui.mode !== 'all'){
+    const pLab = $('#pLab'), dSel = $('#dSel');
+    if (ui.mode === 'day'){
+      pLab.hidden = true; dSel.hidden = false;
+      dSel.min = minDate; dSel.max = maxDate; dSel.value = ui.day;
+      $('#prevBtn').disabled = ui.day <= minDate;
+      $('#nextBtn').disabled = ui.day >= maxDate;
+    } else if (ui.mode === 'week'){
+      pLab.hidden = false; dSel.hidden = true;
+      const list = availWeeks.length ? availWeeks : [ui.week];
+      if (!list.includes(ui.week)) ui.week = list[list.length - 1];
+      pLab.textContent = `W${ui.week.slice(6)} · ${M.weekRangeShort(ui.week)}`;
+      const idx = list.indexOf(ui.week);
+      $('#prevBtn').disabled = idx <= 0;
+      $('#nextBtn').disabled = idx >= list.length - 1;
+    } else {
+      pLab.hidden = false; dSel.hidden = true;
+      const list = availMonths.length ? availMonths : [ui.month];
+      if (!list.includes(ui.month)) ui.month = list[list.length - 1];
+      pLab.textContent = `${M.monthLabel(ui.month)}${ui.month===M.CUR_MONTH?' (berjalan)':''}`;
+      const idx = list.indexOf(ui.month);
+      $('#prevBtn').disabled = idx <= 0;
+      $('#nextBtn').disabled = idx >= list.length - 1;
+    }
+  }
+}
+
+function buildEcMap(rows){
+  const map = new Map();
+  // Seed semua 15 EC roster supaya selalu muncul
+  M.EC_ENTRIES.forEach(meta => map.set(meta.key, {meta, su:0, dp:0, fp:0, dpfp:0, other:0, paid:0, full:0, weeks:new Map(), months:new Map()}));
+  for (const r of rows){
+    if (!r.ec) continue;
+    const meta = M.matchEC(r.ec, r.c);
+    if (!meta) continue;
+    let rec = map.get(meta.key);
+    if (!rec){
+      rec = {meta, su:0, dp:0, fp:0, dpfp:0, other:0, paid:0, full:0, weeks:new Map(), months:new Map()};
+      map.set(meta.key, rec);
+    }
+    if (!r.su && !r.paid) continue;
+    rec.su += r.su; rec.dp += r.dp; rec.fp += r.fp; rec.dpfp += r.dpfp; rec.other += r.other;
+    rec.paid += r.paid; rec.full += r.full;
+    for (const [bucket, k] of [[rec.weeks, r.w], [rec.months, r.m]]){
+      let b = bucket.get(k);
+      if (!b){ b = {su:0, paid:0, full:0, dp:0}; bucket.set(k, b); }
+      b.su += r.su; b.paid += r.paid; b.full += r.full; b.dp += r.dp;
+    }
+  }
+  return [...map.values()];
+}
+
+function renderSummary(){
+  const [from, to, pLabel] = periodBounds();
+  const scopeLabel = ui.center === 'ALL' ? 'Semua center' : ui.center;
+  $('#sub').textContent = `${pLabel} · ${scopeLabel} · Actual EC`;
+
+  const rows = data.trials.filter(r => ui.mode === 'all' || (r.d >= from && r.d <= to));
+  const ecs = buildEcMap(rows).filter(e => ui.center === 'ALL' || e.meta.center === ui.center);
+  const tot = ecs.reduce((a, e) => { a.su+=e.su; a.dp+=e.dp; a.fp+=e.fp; a.dpfp+=e.dpfp; a.paid+=e.paid; a.full+=e.full; return a; }, {su:0,dp:0,fp:0,dpfp:0,paid:0,full:0});
+  const cvr = tot.su ? tot.paid / tot.su * 100 : null;
+  const fpr = tot.paid ? tot.full / tot.paid * 100 : null;
+  const active = ecs.filter(e => e.su > 0 || e.paid > 0);
+  const p1 = active.filter(e => M.bandOf(e.su ? e.paid/e.su*100 : null) === 'P1').length;
+  const p2 = active.filter(e => M.bandOf(e.su ? e.paid/e.su*100 : null) === 'P2').length;
+  const p3 = active.filter(e => M.bandOf(e.su ? e.paid/e.su*100 : null) === 'P3').length;
+
+  let html = `<div class="kpis kpis4">
+    ${M.kpi('Show Up · ' + scopeLabel, fmt(tot.su), `${active.length} dari ${ecs.length} EC aktif`)}
+    ${M.kpi('Total Paid', fmt(tot.paid), `FP ${fmt(tot.fp)} · DP+FP ${fmt(tot.dpfp)} · DP ${fmt(tot.dp)}`)}
+    ${M.kpi('CVR SU→Paid', fmtPct(cvr), `DP→FP ${fmtPct(fpr)}`, M.cvrTone(cvr))}
+    ${M.kpi('Distribusi P-Band', `${p1} P1 · ${p2} P2 · ${p3} P3`, 'P1 ≥45% · P2 40–44,9% · P3 <40%')}
+  </div>`;
+
+  // Sort controls + Scorecard Table
+  const sortFn = {
+    cvr: (a, b) => (b.su > 0) - (a.su > 0) || ((b.su ? b.paid/b.su : -1) - (a.su ? a.paid/a.su : -1)) || (b.su - a.su),
+    su: (a, b) => b.su - a.su || b.paid - a.paid,
+    paid: (a, b) => b.paid - a.paid || b.su - a.su,
+    center: (a, b) => M.CENTERS.indexOf(a.meta.center) - M.CENTERS.indexOf(b.meta.center) || a.meta.order - b.meta.order
+  }[ui.sort] || ((a,b) => b.su - a.su);
+
+  const sorted = ecs.slice().sort(sortFn);
+  const tRows = sorted.map(e => {
+    const c = e.su ? e.paid / e.su * 100 : null;
+    const f = e.paid ? e.full / e.paid * 100 : null;
+    const nameHtml = `<div class="ec-name"><b>${esc(e.meta.shortName)}</b><small>${esc(e.meta.code || e.meta.center)}</small></div>`;
+    const cBadge = `<span class="chip"><span class="cdot" style="background:${M.CCOLOR[e.meta.center]};margin-right:5px"></span>${e.meta.center}</span>`;
+    return {
+      cells:[nameHtml, cBadge, fmt(e.su), fmt(e.dp), fmt(e.full), fmt(e.paid), fmtPct(c), fmtPct(f), M.bandPill(c)],
+      tones:['','','','','','', M.cvrTone(c), '', '']
+    };
+  });
+  tRows.push({
+    cls:'tot',
+    cells:[`TOTAL (${ecs.length} EC)`, scopeLabel, fmt(tot.su), fmt(tot.dp), fmt(tot.full), fmt(tot.paid), fmtPct(cvr), fmtPct(fpr), M.bandPill(cvr)],
+    tones:['','','','','','', M.cvrTone(cvr), '', '']
+  });
+
+  html += `<div class="sec-head">
+    <h2>Scorecard per EC</h2>
+    <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)">
+      <span>Urutkan:</span>
+      <select id="sortSel" style="height:34px;font-size:12.5px;padding:4px 8px">
+        <option value="cvr"${ui.sort==='cvr'?' selected':''}>CVR tertinggi</option>
+        <option value="su"${ui.sort==='su'?' selected':''}>Show Up terbanyak</option>
+        <option value="paid"${ui.sort==='paid'?' selected':''}>Total Paid terbanyak</option>
+        <option value="center"${ui.sort==='center'?' selected':''}>Per Center (Roster)</option>
+      </select>
+    </div>
+  </div>` + M.tbl(['Education Consultant','Center','Show Up','DP','FP + DP+FP','Total Paid','CVR SU→Paid','DP → FP','P-Band'], tRows);
+
+  $('#view').innerHTML = html;
+  const sSel = $('#sortSel');
+  if (sSel) sSel.addEventListener('change', e => { ui.sort = e.target.value; saveUi(); render(); });
+}
+
+function renderWeekly(){
+  const scopeLabel = ui.center === 'ALL' ? 'Semua center' : ui.center;
+  const metLabels = {su:'Show Up', cvr:'CVR SU→Paid', dpfp:'DP → FP', band:'P-Band'};
+  $('#sub').textContent = `Matriks Weekly · ${metLabels[ui.metric]} · ${scopeLabel}`;
+
+  const ecs = buildEcMap(data.trials).filter(e => ui.center === 'ALL' || e.meta.center === ui.center);
+  const tot = ecs.reduce((a, e) => { a.su+=e.su; a.paid+=e.paid; a.full+=e.full; return a; }, {su:0,paid:0,full:0});
+  const cvr = tot.su ? tot.paid / tot.su * 100 : null;
+  const fpr = tot.paid ? tot.full / tot.paid * 100 : null;
+
+  let html = `<div class="kpis kpis3">
+    ${M.kpi('Show Up · ' + scopeLabel, fmt(tot.su), `${ecs.length} EC · ${availWeeks.length} week`)}
+    ${M.kpi('CVR SU→Paid', fmtPct(cvr), `${fmt(tot.paid)} paid / ${fmt(tot.su)} show up`, M.cvrTone(cvr))}
+    ${M.kpi('DP → FP', fmtPct(fpr), `${fmt(tot.full)} full / ${fmt(tot.paid)} paid`)}
+  </div>`;
+
+  // Kelompokkan week ke bulan (hari Kamis = bulan ISO week)
+  const monthWeeks = new Map(), months = [];
+  availWeeks.forEach(w => {
+    const mo = M.addDays(M.mondayOf(w), 3).slice(0, 7);
+    if (!monthWeeks.has(mo)){ monthWeeks.set(mo, []); months.push(mo); }
+    monthWeeks.get(mo).push(w);
+  });
+
+  const cellVal = c => {
+    if (!c || (!c.su && !c.paid)) return {html:'–', cls:'null'};
+    if (ui.metric === 'su') return {html:fmt(c.su), cls: c.su === 0 ? 'null' : ''};
+    if (ui.metric === 'cvr'){
+      const v = c.su ? c.paid / c.su * 100 : null;
+      return {html:fmtPct(v, 0), cls: v == null ? 'null' : M.cvrTone(v)};
+    }
+    if (ui.metric === 'dpfp'){
+      const v = c.paid ? c.full / c.paid * 100 : null;
+      return {html:fmtPct(v, 0), cls: v == null ? 'null' : (v >= 70 ? 'g' : v < 50 ? 'r' : 'y')};
+    }
+    const v = c.su ? c.paid / c.su * 100 : null;
+    return {html:M.bandPill(v), cls: v == null ? 'null' : ''};
+  };
+
+  const sumBucket = (list, prop, k) => {
+    const t = {su:0, paid:0, full:0};
+    list.forEach(e => { const b = e[prop].get(k); if (b){ t.su+=b.su; t.paid+=b.paid; t.full+=b.full; } });
+    return t;
+  };
+
+  const renderCells = (list, extraCls) => {
+    let out = '';
+    months.forEach(mo => {
+      const wks = monthWeeks.get(mo);
+      wks.forEach((w, j) => {
+        const v = cellVal(sumBucket(list, 'weeks', w));
+        out += `<td class="${[extraCls, j===0?'mstart':'', v.cls].filter(Boolean).join(' ')}">${v.html}</td>`;
+      });
+      const mv = cellVal(sumBucket(list, 'months', mo));
+      out += `<td class="${[extraCls, 'msum', mv.cls].filter(Boolean).join(' ')}">${mv.html}</td>`;
+    });
+    const allT = list.reduce((a, e) => { a.su+=e.su; a.paid+=e.paid; a.full+=e.full; return a; }, {su:0,paid:0,full:0});
+    const tv = cellVal(allT);
+    out += `<td class="${[extraCls, 'scol', tv.cls].filter(Boolean).join(' ')}">${tv.html}</td>`;
+    return out;
+  };
+
+  const h = [];
+  h.push('<div class="sec-head"><h2>Matriks EC × week</h2><span class="note" style="margin:0">P1 ≥ 45% · P2 40–44,9% · P3 &lt; 40%</span></div>');
+  h.push('<div class="matrix-wrap"><table class="mx"><thead><tr><th class="ec-col" rowspan="2">Education Consultant</th>');
+  months.forEach(mo => h.push(`<th class="mth" colspan="${monthWeeks.get(mo).length + 1}">${M.monthLabel(mo)}</th>`));
+  h.push('<th class="scol" rowspan="2">TOTAL</th></tr><tr>');
+  months.forEach(mo => {
+    monthWeeks.get(mo).forEach((w, j) => h.push(`<th class="wth${j===0?' mstart':''}"><b>W${w.slice(6)}</b><span>${M.weekRangeShort(w)}</span></th>`));
+    h.push('<th class="wth msum">Total</th>');
+  });
+  h.push('</tr></thead><tbody>');
+
+  h.push(`<tr class="tot"><td class="ec-col">TOTAL ${esc(scopeLabel.toUpperCase())}<small>${ecs.length} EC</small></td>${renderCells(ecs, 'tot')}</tr>`);
+  M.CENTERS.filter(c => ui.center === 'ALL' || c === ui.center).forEach(c => {
+    const group = ecs.filter(e => e.meta.center === c).sort((a, b) => b.su - a.su || a.meta.order - b.meta.order);
+    if (!group.length) return;
+    h.push(`<tr class="grp"><td class="ec-col"><span class="cdot" style="background:${M.CCOLOR[c]};margin-right:7px"></span>${c}<small>${group.length} EC</small></td>${renderCells(group, 'grp')}</tr>`);
+    group.forEach(e => {
+      const eCvr = e.su ? e.paid / e.su * 100 : null;
+      h.push(`<tr><td class="ec-col" title="${esc(e.meta.full)}">${esc(e.meta.shortName)}<small>${fmt(e.su)} SU · CVR ${fmtPct(eCvr,0)}</small></td>${renderCells([e], '')}</tr>`);
+    });
+  });
+  h.push('</tbody></table></div>');
+  $('#view').innerHTML = html + h.join('');
+}
+
+function render(){
+  syncControls();
+  if (!data) return;
+  if (ui.view === 'weekly') renderWeekly();
+  else renderSummary();
+  $('#foot').innerHTML = `<span>Sumber: <a href="${M.EX_URL}" target="_blank" rel="noopener">Exboard Music</a> (tab <b>Books/Regist Trial</b>, kolom <b>Actual EC</b>) · Ditarik ${esc(M.fmtTime(data.pulledAt))}.</span>
+    <span>Show Up = kolom Show Up bernilai "Yes". Total Paid = DP + FP + DP+FP + Paid (Other Product). Ambang P-Band sesuai tab 02 EC Performance: P1 ≥ 45%, P2 40–44,9%, P3 &lt; 40%.</span>`;
+}
+
+async function load(force){
+  if (pulling) return;
+  pulling = true; $('#pullBtn').disabled = true; $('#pullBtn').classList.add('spin');
+  setStatus('busy', 'Menarik data…');
+  try {
+    data = await M.loadAll(force);
+    const dates = data.trials.map(r => r.d).sort();
+    if (dates.length){ minDate = dates[0]; maxDate = dates[dates.length - 1]; }
+    availMonths = [...new Set(data.trials.map(r => r.m))].sort();
+    availWeeks = [...new Set(data.trials.map(r => r.w))].sort();
+    if (!availMonths.includes(ui.month) && availMonths.length) ui.month = availMonths[availMonths.length - 1];
+    if (!availWeeks.includes(ui.week) && availWeeks.length) ui.week = availWeeks[availWeeks.length - 1];
+    if (ui.day > maxDate) ui.day = maxDate;
+    $('#errBox').hidden = true;
+    if (data.source === 'live'){
+      setStatus('ok', 'Tersinkron · ' + M.fmtTime(data.pulledAt));
+      $('#snapBox').hidden = true;
+    } else {
+      setStatus('warn', 'Snapshot · ' + M.fmtTime(data.pulledAt));
+      $('#snapBox').hidden = false;
+      $('#snapBox').innerHTML = `Menampilkan data snapshot lokal terbaru. Untuk sinkronisasi <b>live otomatis</b> dari Google Sheets, buka <a href="${M.EX_URL}" target="_blank" rel="noopener">Exboard Music</a> → <b>Bagikan</b> → <b>Siapa saja yang memiliki link (Viewer)</b>, lalu klik tombol tarik ulang.`;
+    }
+    render();
+  } catch(err){
+    setStatus('err', 'Gagal menarik');
+    $('#errBox').hidden = false;
+    $('#errBox').innerHTML = `<b>Gagal memuat data Exboard Music.</b> ${esc(err && err.message || '')}`;
+  } finally {
+    pulling = false; $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
+  }
+}
+
+$('#viewSeg').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; ui.view = b.dataset.v; saveUi(); render(); });
+$('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; ui.mode = b.dataset.m; saveUi(); render(); });
+$('#metricSeg').addEventListener('click', e => { const b = e.target.closest('button[data-met]'); if (!b) return; ui.metric = b.dataset.met; saveUi(); render(); });
+$('#dSel').addEventListener('change', e => { if (e.target.value){ ui.day = e.target.value; saveUi(); render(); } });
+$('#prevBtn').addEventListener('click', () => {
+  if (ui.mode === 'day') ui.day = M.addDays(ui.day, -1);
+  else if (ui.mode === 'week'){ const i = availWeeks.indexOf(ui.week); if (i > 0) ui.week = availWeeks[i-1]; }
+  else if (ui.mode === 'month'){ const i = availMonths.indexOf(ui.month); if (i > 0) ui.month = availMonths[i-1]; }
+  saveUi(); render();
+});
+$('#nextBtn').addEventListener('click', () => {
+  if (ui.mode === 'day') ui.day = M.addDays(ui.day, 1);
+  else if (ui.mode === 'week'){ const i = availWeeks.indexOf(ui.week); if (i < availWeeks.length - 1) ui.week = availWeeks[i+1]; }
+  else if (ui.mode === 'month'){ const i = availMonths.indexOf(ui.month); if (i < availMonths.length - 1) ui.month = availMonths[i+1]; }
+  saveUi(); render();
+});
+$('#pullBtn').addEventListener('click', () => load(true));
+
+load(false);
+})();
+</script>
+</body>
+</html>
