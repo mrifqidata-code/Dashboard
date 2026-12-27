@@ -163,8 +163,9 @@ function parseCSV(text){
 }
 
 /* ---------- Fetch Sheet (live gviz + local snapshot fallback) ---------- */
-async function fetchSheet(sheetName, snapshotFile){
-  const url = `https://docs.google.com/spreadsheets/d/${EX_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`;
+async function fetchSheet(sheetName, snapshotFile, tq){
+  const params = `tqx=out:csv&sheet=${encodeURIComponent(sheetName)}` + (tq ? `&tq=${encodeURIComponent(tq)}` : '');
+  const url = `https://docs.google.com/spreadsheets/d/${EX_ID}/gviz/tq?${params}`;
   try {
     const res = await fetch(url, {cache:'no-store', credentials:'omit'});
     if (res.ok){
@@ -174,9 +175,9 @@ async function fetchSheet(sheetName, snapshotFile){
       }
     }
   } catch(e){}
-  // Fallback ke snapshot lokal bila Exboard Music belum dibagikan publik
+  // Fallback ke snapshot lokal bila koneksi/Google Sheets gagal
   const snapRes = await fetch(ROOT + 'data/' + snapshotFile, {cache:'no-store'});
-  if (!snapRes.ok) throw new Error('Sheet Exboard Music belum dibagikan publik (Viewer) dan snapshot lokal tidak tersedia.');
+  if (!snapRes.ok) throw new Error('Sheet Exboard Music belum bisa dibaca dan snapshot lokal tidak tersedia.');
   return { text: await snapRes.text(), source: 'snapshot' };
 }
 
@@ -190,19 +191,22 @@ function extractCenter(s){
 
 function parseTrials(text){
   const rows = parseCSV(text);
+  const compact = (rows[0] || []).length <= 10;
+  // compact (tq 7 kolom): C, D, H, T, U, Y, AA -> 0..6
+  const ix = compact ? {c:0, d:1, inst:2, ec:3, su:4, fee:5, amt:6} : {c:2, d:3, inst:7, ec:19, su:20, fee:24, amt:26};
   const out = [];
   for (let i = 1; i < rows.length; i++){
     const r = rows[i];
-    if (!r || r.length < 4) continue;
-    const d = toIso(r[3]);
+    if (!r || r.length <= ix.d) continue;
+    const d = toIso(r[ix.d]);
     if (!d) continue;
-    const center = extractCenter(r[2]);
+    const center = extractCenter(r[ix.c]);
     if (!center) continue;
-    const inst = T(r[7]) || 'Lainnya';
-    const ecRaw = T(r[19]);
-    const showUp = T(r[20]).toLowerCase() === 'yes';
-    const noShow = T(r[20]).toLowerCase() === 'no';
-    const feeRaw = T(r[24]);
+    const inst = T(r[ix.inst]) || 'Lainnya';
+    const ecRaw = T(r[ix.ec]);
+    const showUp = T(r[ix.su]).toLowerCase() === 'yes';
+    const noShow = T(r[ix.su]).toLowerCase() === 'no';
+    const feeRaw = T(r[ix.fee]);
     const feeLow = feeRaw.toLowerCase();
     let fee = '';
     if (feeLow === 'dp') fee = 'dp';
@@ -224,7 +228,7 @@ function parseTrials(text){
       other: fee === 'other' ? 1 : 0,
       paid: fee ? 1 : 0,
       full: (fee === 'fp' || fee === 'dpfp') ? 1 : 0,
-      amt: num(r[26])
+      amt: num(r[ix.amt])
     });
   }
   return out;
@@ -232,41 +236,42 @@ function parseTrials(text){
 
 function parseStudents(text){
   const rows = parseCSV(text);
+  const compact = (rows[0] || []).length <= 10;
+  // compact (tq 8 kolom): C, D, K, N, R, S, V, W -> 0..7
+  const ix = compact ? {sid:0, st:1, src:2, td:3, dpA:4, dpD:5, fpA:6, fpD:7} : {sid:2, st:3, src:10, td:13, dpA:17, dpD:18, fpA:21, fpD:22};
   const out = [];
   for (let i = 1; i < rows.length; i++){
     const r = rows[i];
-    if (!r || r.length < 4) continue;
-    const sid = T(r[2]);
+    if (!r || r.length <= ix.st) continue;
+    const sid = T(r[ix.sid]);
     const center = extractCenter(sid);
     if (!center) continue;
-    const status = T(r[3]);
+    const status = T(r[ix.st]);
     if (!status) continue;
-    const sourceLead = T(r[10]) || '(Kosong)';
-    const trialDate = toIso(r[13]);
-    const dpAmt = num(r[17]);
-    const dpDate = toIso(r[18]);
-    const fpAmt = num(r[21]);
-    const fpDate = toIso(r[22]);
-    const inv = T(r[24]);
+    const sourceLead = T(r[ix.src]) || '(Kosong)';
+    const trialDate = toIso(r[ix.td]);
+    const dpAmt = num(r[ix.dpA]);
+    const dpDate = toIso(r[ix.dpD]);
+    const fpAmt = num(r[ix.fpA]);
+    const fpDate = toIso(r[ix.fpD]);
     out.push({
       sid, c: center, status, src: sourceLead,
       trialDate, dpAmt, dpDate, fpAmt, fpDate,
-      rev: dpAmt + fpAmt,
-      inv
+      rev: dpAmt + fpAmt
     });
   }
   return out;
 }
 
-const CACHE_KEY = 'musicApp.data.v1';
+const CACHE_KEY = 'musicApp.data.v2';
 async function loadAll(force){
   const cached = lsGet(CACHE_KEY);
   if (!force && cached && cached.trials && cached.students && (Date.now() - cached.pulledAt < 5 * 60 * 1000)){
     return cached;
   }
   const [trRes, sdRes] = await Promise.all([
-    fetchSheet('Books/Regist Trial', 'snapshot-trials.csv'),
-    fetchSheet('Student Database', 'snapshot-students.csv')
+    fetchSheet('Books/Regist Trial', 'snapshot-trials.csv', 'select C, D, H, T, U, Y, AA where D is not null'),
+    fetchSheet('Student Database', 'snapshot-students.csv', 'select C, D, K, N, R, S, V, W where C is not null')
   ]);
   const data = {
     trials: parseTrials(trRes.text),
