@@ -220,6 +220,8 @@ function parseTrials(text){
       if (a > 0) fee = a < 1500000 ? 'dp' : 'rf';
     }
     const suStr = at(ix.su).toUpperCase();
+    const isSU = suStr === 'TRUE' || suStr === 'YES';
+    const isNS = suStr === 'FALSE' || suStr === 'NO';
     const cls = cells[ix.cl] || '';
     const age = sh ? ageFromClass(cls, at(ix.ka)) : ageName(cells[ix.a]);
     const sl = ix.sl >= 0 ? (cells[ix.sl] || '(Kosong)') : '(Kosong)';
@@ -227,8 +229,8 @@ function parseTrials(text){
       d, m: d.slice(0, 7), w: isoWeekOf(d), c, cls: classType(cls), age, sl,
       sa: at(ix.sa),
       cf: at(ix.st).toLowerCase() === 'confirmed' ? 1 : 0,
-      su: suStr === 'TRUE' ? 1 : 0,
-      ns: suStr === 'FALSE' ? 1 : 0,
+      su: isSU ? 1 : 0,
+      ns: isNS ? 1 : 0,
       dp: fee === 'dp' ? 1 : 0,
       rf: fee === 'rf' ? 1 : 0,
       paid: fee ? 1 : 0

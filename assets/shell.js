@@ -246,7 +246,7 @@ async function nctRows(from, to){
     }
     const su = at(ix.su).toUpperCase();
     out.push({
-      c, d, sa:at(ix.sa), su:su === 'TRUE', ns:su === 'FALSE', fee,
+      c, d, sa:at(ix.sa), su:su === 'TRUE' || su === 'YES', ns:su === 'FALSE' || su === 'NO', fee,
       age: sh ? nctAgeFromClass(cells[ix.cl], at(ix.ka)) : nctAgeName(cells[ix.a]),
       rsn:at(ix.rsn), eng:at(ix.eng)
     });

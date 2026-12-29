@@ -50,7 +50,7 @@
 const R = DA.report, {esc} = DA;
 const $ = s => document.querySelector(s);
 DA.mountNav('center-trial');
-const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.trial.v5', sheet:'New Class Trial'};
+const FEED = {id:'1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA', name:'Exboard · New Class Trial', cache:'dashboardApp.trial.v6', sheet:'New Class Trial'};
 const AGE_KEY = 'dashboardApp.trialAge', TIME_KEY = 'dashboardApp.trialTime', SRC_KEY = 'dashboardApp.trialSource', SN_KEY = 'dashboardApp.trialSN';
 const SN_NAMES = ['Dengan SN', 'Tanpa SN'];
 const SN_RE = /\bSN\b|special\s*needs?/i;
@@ -133,7 +133,7 @@ function parse(text){
       t: ix.t >= 0 ? R.toTime(r[ix.t]) : '',
       bk: 1,
       cf: at(ix.st) >= 0 && R.T(r[at(ix.st)]).toLowerCase() === 'confirmed' ? 1 : 0,
-      su: at(ix.su) >= 0 && R.T(r[at(ix.su)]).toUpperCase() === 'TRUE' ? 1 : 0,
+      su: at(ix.su) >= 0 && /^(TRUE|YES)$/i.test(R.T(r[at(ix.su)])) ? 1 : 0,
       dp: fee === 'dp' ? 1 : 0,
       rf: fee === 'rf' ? 1 : 0,
       tp: fee ? 1 : 0,
