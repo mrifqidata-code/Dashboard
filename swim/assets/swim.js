@@ -175,6 +175,13 @@ function ageFromClass(cls, kidsAge){
   const mo = /^(tahun|thn|th|yo|y)/i.test(x[2]) ? n * 12 : n;
   return mo < 18 ? 'Baby' : mo <= 36 ? 'Tiny' : mo < 60 ? 'Little' : mo < 108 ? 'Kids' : mo < 156 ? 'Star' : 'Lainnya';
 }
+function classType(v){
+  const s = T(v).toLowerCase();
+  if (/adaptive/.test(s)) return 'Adaptive';
+  if (/^star$/.test(s)) return 'Star';
+  if (/cross ?poll/.test(s)) return 'Crosspol';
+  return 'Reguler';
+}
 function feeKind(v){
   const s = T(v).toLowerCase();
   if (!s) return '';
@@ -217,7 +224,7 @@ function parseTrials(text){
     const age = sh ? ageFromClass(cls, at(ix.ka)) : ageName(cells[ix.a]);
     const sl = ix.sl >= 0 ? (cells[ix.sl] || '(Kosong)') : '(Kosong)';
     out.push({
-      d, m: d.slice(0, 7), w: isoWeekOf(d), c, age, sl,
+      d, m: d.slice(0, 7), w: isoWeekOf(d), c, cls: classType(cls), age, sl,
       sa: at(ix.sa),
       cf: at(ix.st).toLowerCase() === 'confirmed' ? 1 : 0,
       su: suStr === 'TRUE' ? 1 : 0,
@@ -282,10 +289,11 @@ async function loadAll(force){
 /* ---------- Navigasi & Komponen UI ---------- */
 const ICON_SWIM = '<svg viewBox="0 0 24 24"><path d="M2 16c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0"/><path d="M2 20c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0"/><circle cx="15" cy="7" r="2"/><path d="M7 13l4-3 3 2 3-2"/></svg>';
 const ICON_ACQ = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
+const ICON_CLASS = '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg>';
 const ICON_SA = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 11l2 2 3.5-4"/></svg>';
 
 function mountShell(activeId, title, subtitle){
-  try { localStorage.setItem('swimV2.last', activeId === 'sa' ? 'sa/' : 'acquisition/'); } catch(e){}
+  try { localStorage.setItem('swimV2.last', activeId === 'sa' ? 'sa/' : activeId === 'class' ? 'class/' : 'acquisition/'); } catch(e){}
   const header = document.querySelector('header.top');
   if (!header) return;
   header.innerHTML = `<div class="wrap top-inner">
@@ -296,6 +304,7 @@ function mountShell(activeId, title, subtitle){
     </div>
     <nav class="appnav" aria-label="Menu utama">
       <a href="${ROOT}acquisition/"${activeId === 'acquisition' ? ' aria-current="page"' : ''}>${ICON_ACQ}<span>Acquisition</span></a>
+      <a href="${ROOT}class/"${activeId === 'class' ? ' aria-current="page"' : ''}>${ICON_CLASS}<span>Class</span></a>
       <a href="${ROOT}sa/"${activeId === 'sa' ? ' aria-current="page"' : ''}>${ICON_SA}<span>SA</span></a>
     </nav>
     <div class="right">

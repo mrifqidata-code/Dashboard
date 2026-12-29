@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Class · Sparks Swim</title>
+<meta name="description" content="Breakdown Class (Reguler, Star, Adaptive) beserta sub-tab Age Group Sparks Swim dari Exboard Swim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/swim.css">
+<style>
+.cls-tabs{display:inline-flex;gap:4px;padding:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;margin-bottom:10px;flex-wrap:wrap}
+.cls-tabs button{border:0;background:transparent;padding:7px 16px;border-radius:9px;font-weight:700;font-size:13.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.cls-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.cls-tabs button .cnt{font-size:11.5px;font-weight:600;color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums}
+.age-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:14px;padding:1px}
+.age-tabs::-webkit-scrollbar{display:none}
+.age-tabs button{border:1px solid var(--border-2);background:var(--surface);border-radius:999px;padding:5px 13px;font-weight:650;font-size:12.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap;flex:none}
+.age-tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.age-tabs button .cnt{font-size:11px;opacity:.78;margin-left:5px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header class="top"></header>
+
+<div class="fbar">
+  <div class="wrap fb">
+    <div class="seg" id="modeSeg" role="group" aria-label="Pilih mode periode">
+      <button type="button" data-m="day" aria-pressed="false">Harian</button>
+      <button type="button" data-m="week" aria-pressed="false">Mingguan</button>
+      <button type="button" data-m="month" aria-pressed="true">Bulanan</button>
+      <button type="button" data-m="all" aria-pressed="false">Semua</button>
+    </div>
+    <div class="pnav" id="pnav">
+      <button class="btn icon" id="prevBtn" type="button" aria-label="Periode sebelumnya"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span class="plab" id="pLab">—</span>
+      <input id="dSel" type="date" hidden aria-label="Pilih tanggal">
+      <button class="btn icon" id="nextBtn" type="button" aria-label="Periode berikutnya"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="cchips" id="cChips" role="group" aria-label="Filter center"></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="cls-tabs" id="clsTabs" role="tablist" aria-label="Pilih class">
+    <button type="button" data-cls="Reguler" aria-pressed="true">Reguler</button>
+    <button type="button" data-cls="Star" aria-pressed="false">Star</button>
+    <button type="button" data-cls="Adaptive" aria-pressed="false">Adaptive</button>
+  </div>
+  <div class="age-tabs" id="ageTabs" role="group" aria-label="Sub-tab age group"></div>
+  <div class="notice err" id="errBox" hidden></div>
+  <div id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  <div class="foot" id="foot"></div>
+</main>
+
+<script src="../assets/swim.js"></script>
+<script>
+(function(){
+'use strict';
+const S = DS, {esc, fmt, fmtPct} = S;
+const $ = s => document.querySelector(s);
+S.mountShell('class', 'Class · Sparks Swim', 'Reguler · Star · Adaptive');
+
+const CLASSES = ['Reguler', 'Star', 'Adaptive'];
+const UI_KEY = 'swimV2.classUi.v1';
+let ui = Object.assign({mode:'month', center:'ALL', cls:'Reguler', age:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.CUR_MONTH}, S.lsGet(UI_KEY) || {});
+if (!CLASSES.includes(ui.cls)) ui.cls = 'Reguler';
+let data = null, pulling = false;
+let availMonths = [], availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
+
+function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
+function saveUi(){ S.lsSet(UI_KEY, ui); }
+
+function agg(list){
+  const t = {leads:0, cf:0, su:0, ns:0, dp:0, rf:0, paid:0};
+  for (const r of list){
+    t.leads++; t.cf += r.cf; t.su += r.su; t.ns += r.ns;
+    t.dp += r.dp; t.rf += r.rf; t.paid += r.paid;
+  }
+  return t;
+}
+
+function periodBounds(){
+  if (ui.mode === 'all') return [minDate, maxDate, 'Mei–Des 2026 (Semua)'];
+  if (ui.mode === 'day') return [ui.day, ui.day, S.dayLabel(ui.day)];
+  if (ui.mode === 'week'){
+    const a = S.mondayOf(ui.week), b = S.addDays(a, 6);
+    return [a, b, `W${ui.week.slice(6)} · ${S.weekRangeShort(ui.week)}`];
+  }
+  const [y, mo] = ui.month.split('-').map(Number);
+  const last = new Date(y, mo, 0).getDate();
+  return [`${ui.month}-01`, `${ui.month}-${String(last).padStart(2,'0')}`, S.monthLabel(ui.month)];
+}
+
+function syncControls(){
+  document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === ui.mode)));
+  S.centerChips($('#cChips'), ui.center, c => { ui.center = c; saveUi(); render(); });
+  const pnav = $('#pnav'), pLab = $('#pLab'), dSel = $('#dSel');
+  pnav.hidden = ui.mode === 'all';
+  if (ui.mode === 'day'){
+    pLab.hidden = true; dSel.hidden = false;
+    dSel.min = minDate; dSel.max = maxDate; dSel.value = ui.day;
+    $('#prevBtn').disabled = ui.day <= minDate;
+    $('#nextBtn').disabled = ui.day >= maxDate;
+  } else if (ui.mode === 'week'){
+    pLab.hidden = false; dSel.hidden = true;
+    const list = availWeeks.length ? availWeeks : [ui.week];
+    if (!list.includes(ui.week)) ui.week = list[list.length - 1];
+    pLab.textContent = `W${ui.week.slice(6)} · ${S.weekRangeShort(ui.week)}`;
+    const idx = list.indexOf(ui.week);
+    $('#prevBtn').disabled = idx <= 0;
+    $('#nextBtn').disabled = idx >= list.length - 1;
+  } else if (ui.mode === 'month'){
+    pLab.hidden = false; dSel.hidden = true;
+    const list = availMonths.length ? availMonths : [ui.month];
+    if (!list.includes(ui.month)) ui.month = list[list.length - 1];
+    pLab.textContent = `${S.monthLabel(ui.month)}${ui.month===S.CUR_MONTH?' (berjalan)':''}`;
+    const idx = list.indexOf(ui.month);
+    $('#prevBtn').disabled = idx <= 0;
+    $('#nextBtn').disabled = idx >= list.length - 1;
+  }
+}
+
+function render(){
+  syncControls();
+  if (!data) return;
+  const [from, to, pLabel] = periodBounds();
+  const isAll = ui.mode === 'all';
+  const inPeriod = data.trials.filter(r => isAll || (r.d >= from && r.d <= to));
+  const inPeriodCenter = inPeriod.filter(r => ui.center === 'ALL' || r.c === ui.center);
+
+  // Update tab counts for Reguler / Star / Adaptive
+  $('#clsTabs').innerHTML = CLASSES.map(cls => {
+    const n = inPeriodCenter.filter(r => r.cls === cls).length;
+    return `<button type="button" data-cls="${cls}" aria-pressed="${ui.cls === cls}">${cls}<span class="cnt">${fmt(n)}</span></button>`;
+  }).join('');
+
+  // Sub-tabs age group untuk class terpilih
+  const inClass = inPeriodCenter.filter(r => r.cls === ui.cls);
+  const ageList = S.AGES.filter(a => inClass.some(r => r.age === a));
+  // Jika ada age group tambahan di luar daftar standar
+  inClass.forEach(r => { if (!ageList.includes(r.age)) ageList.push(r.age); });
+  if (ui.age !== 'ALL' && !ageList.includes(ui.age)) ui.age = 'ALL';
+
+  const ageTabsEl = $('#ageTabs');
+  if (ageList.length){
+    ageTabsEl.hidden = false;
+    ageTabsEl.innerHTML = [`<button type="button" data-age="ALL" aria-pressed="${ui.age === 'ALL'}">Semua umur<span class="cnt">${fmt(inClass.length)}</span></button>`]
+      .concat(ageList.map(a => `<button type="button" data-age="${esc(a)}" aria-pressed="${ui.age === a}">${esc(a)}<span class="cnt">${fmt(inClass.filter(r => r.age === a).length)}</span></button>`))
+      .join('');
+  } else {
+    ageTabsEl.hidden = true;
+    ageTabsEl.innerHTML = '';
+  }
+
+  const inScope = inClass.filter(r => ui.age === 'ALL' || r.age === ui.age);
+  const scopeLabel = [ui.cls, ui.age === 'ALL' ? '' : ui.age, ui.center === 'ALL' ? 'Semua center' : ui.center].filter(Boolean).join(' · ');
+  $('#sub').textContent = `${pLabel} · ${scopeLabel}`;
+
+  if (!inScope.length){
+    $('#view').innerHTML = `<div class="empty-state"><h2>Belum ada data ${esc(ui.cls)}</h2><p>Tidak ada booking ${esc(scopeLabel)} pada ${esc(pLabel)}.</p></div>`;
+    return;
+  }
+
+  const t = agg(inScope);
+  const cfPct = t.leads ? t.cf / t.leads * 100 : null;
+  const suPct = t.leads ? t.su / t.leads * 100 : null;
+  const cvr = t.su ? t.paid / t.su * 100 : null;
+  const fpr = t.paid ? t.rf / t.paid * 100 : null;
+
+  let html = `<div class="kpis">
+    ${S.kpi('Booking', fmt(t.leads), esc(scopeLabel), '', 'New Class Trial · kol. D Class')}
+    ${S.kpi('Confirmed', fmt(t.cf), `${fmtPct(cfPct, 1)} dari booking`, '', 'New Class Trial · kol. K/L')}
+    ${S.kpi('Show Up', fmt(t.su), `${fmtPct(suPct, 1)} dari booking`, '', 'New Class Trial · kol. N/O = TRUE')}
+    ${S.kpi('Paid DP', fmt(t.dp), `${fmtPct(t.paid ? t.dp/t.paid*100 : null, 0)} dari total paid`, '', 'New Class Trial · kol. O/P/Q')}
+    ${S.kpi('Paid Full', fmt(t.rf), `${fmtPct(fpr, 0)} dari total paid`, '', 'New Class Trial · kol. O/P/Q')}
+    ${S.kpi('Total Paid', fmt(t.paid), `CVR ${fmtPct(cvr, 1)} dari show up`, S.cvrTone(cvr), 'New Class Trial · DP + Full')}
+  </div>`;
+
+  // Funnel + Ringkasan Age Group
+  html += `<div class="grid2" style="margin-top:16px">
+    <div class="card"><h3>Funnel ${esc(ui.cls)}${ui.age === 'ALL' ? '' : ' · ' + esc(ui.age)}</h3>${S.bars([
+      {label:'Booking', value:t.leads, text:fmt(t.leads), sub:'100%'},
+      {label:'Confirmed', value:t.cf, text:fmt(t.cf), sub:fmtPct(cfPct, 1)},
+      {label:'Show Up', value:t.su, text:fmt(t.su), sub:fmtPct(suPct, 1)},
+      {label:'Total Paid', value:t.paid, tone:'g', text:fmt(t.paid), sub:fmtPct(cvr, 1)},
+      {label:'↳ Paid Full', value:t.rf, tone:'g', text:fmt(t.rf), sub:fmtPct(fpr, 0)},
+      {label:'↳ Paid DP', value:t.dp, tone:'y', text:fmt(t.dp), sub:fmtPct(t.paid ? t.dp/t.paid*100 : null, 0)}
+    ], {max: t.leads || 1})}
+    <p class="note">Confirmed &amp; Show Up = % dari Booking · Total Paid = CVR dari Show Up · Paid Full &amp; DP = % dari Total Paid.</p></div>`;
+
+  const ageStats = ageList.map(a => ({name:a, t:agg(inClass.filter(r => r.age === a))})).filter(x => x.t.leads > 0);
+  html += `<div class="card"><h3>Distribusi age group · ${esc(ui.cls)}</h3>${S.bars(
+    ageStats.map(x => ({
+      label:x.name, value:x.t.leads,
+      tone: S.cvrTone(x.t.su ? x.t.paid/x.t.su*100 : null),
+      text:`${fmt(x.t.leads)} book`,
+      sub:`${fmt(x.t.su)} SU · CVR ${fmtPct(x.t.su ? x.t.paid/x.t.su*100 : null, 0)}`
+    })), {max: Math.max(1, ...ageStats.map(x => x.t.leads))}
+  )}<p class="note">Warna batang mengikuti CVR SU→Paid tiap age group.</p></div></div>`;
+
+  // Per Center
+  if (ui.center === 'ALL'){
+    const inPeriodClassAge = inPeriod.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age));
+    const cRows = S.CENTERS.map(c => {
+      const tc = agg(inPeriodClassAge.filter(r => r.c === c));
+      const cCvr = tc.su ? tc.paid/tc.su*100 : null;
+      const badge = `<span class="chip"><span class="cdot" style="background:${S.CCOLOR[c]};margin-right:5px"></span>${c}</span>`;
+      return {cells:[badge, fmt(tc.leads), fmt(tc.cf), fmt(tc.su), fmtPct(tc.leads?tc.su/tc.leads*100:null), fmt(tc.dp), fmt(tc.rf), fmt(tc.paid), fmtPct(cCvr)], tones:['','','','','','','','', S.cvrTone(cCvr)]};
+    });
+    cRows.push({cls:'tot', cells:['TOTAL', fmt(t.leads), fmt(t.cf), fmt(t.su), fmtPct(suPct), fmt(t.dp), fmt(t.rf), fmt(t.paid), fmtPct(cvr)], tones:['','','','','','','','', S.cvrTone(cvr)]});
+    html += `<div class="sec-head"><h2>Per center</h2><span class="src-tag">New Class Trial · ${esc(ui.cls)}${ui.age==='ALL'?'':' · '+esc(ui.age)}</span></div>` +
+      S.tbl(['Center','Booking','Confirmed','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], cRows);
+  }
+
+  // Detail Per Age Group (saat Semua umur)
+  if (ui.age === 'ALL' && ageStats.length){
+    const aRows = ageStats.map(x => {
+      const c = x.t.su ? x.t.paid/x.t.su*100 : null;
+      return {cells:[esc(x.name), fmt(x.t.leads), fmt(x.t.cf), fmt(x.t.su), fmtPct(x.t.leads?x.t.su/x.t.leads*100:null), fmt(x.t.dp), fmt(x.t.rf), fmt(x.t.paid), fmtPct(c)], tones:['','','','','','','','', S.cvrTone(c)]};
+    });
+    aRows.push({cls:'tot', cells:['TOTAL', fmt(t.leads), fmt(t.cf), fmt(t.su), fmtPct(suPct), fmt(t.dp), fmt(t.rf), fmt(t.paid), fmtPct(cvr)], tones:['','','','','','','','', S.cvrTone(cvr)]});
+    html += `<div class="sec-head"><h2>Detail per age group</h2><span class="src-tag">New Class Trial · kol. E / D</span></div>` +
+      S.tbl(['Age Group','Booking','Confirmed','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], aRows);
+  }
+
+  // Per Source Lead (kolom AE)
+  const bySl = new Map();
+  for (const r of inScope){
+    let b = bySl.get(r.sl);
+    if (!b){ b = {leads:0, su:0, dp:0, rf:0, paid:0}; bySl.set(r.sl, b); }
+    b.leads++; b.su += r.su; b.dp += r.dp; b.rf += r.rf; b.paid += r.paid;
+  }
+  const slList = [...bySl.entries()].sort((a, b) => (a[0]==='(Kosong)') - (b[0]==='(Kosong)') || b[1].leads - a[1].leads);
+  if (slList.length){
+    const sRows = slList.map(([name, b]) => {
+      const c = b.su ? b.paid/b.su*100 : null;
+      return {cells:[esc(name), fmt(b.leads), fmt(b.su), fmtPct(b.leads?b.su/b.leads*100:null), fmt(b.dp), fmt(b.rf), fmt(b.paid), fmtPct(c)], tones:['','','','','','','', S.cvrTone(c)]};
+    });
+    sRows.push({cls:'tot', cells:['TOTAL', fmt(t.leads), fmt(t.su), fmtPct(suPct), fmt(t.dp), fmt(t.rf), fmt(t.paid), fmtPct(cvr)], tones:['','','','','','','', S.cvrTone(cvr)]});
+    html += `<div class="sec-head"><h2>Per source lead</h2><span class="src-tag">New Class Trial · kol. AE (Source Lead)</span></div>` +
+      S.tbl(['Source Lead','Booking','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], sRows);
+  }
+
+  // Tren Bulanan untuk class + age group + center terpilih
+  const trendPool = data.trials.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && (ui.center === 'ALL' || r.c === ui.center));
+  const mRows = availMonths.slice().reverse().map(mo => {
+    const tm = agg(trendPool.filter(r => r.m === mo));
+    const mc = tm.su ? tm.paid/tm.su*100 : null;
+    return {
+      cells:[S.monthLabel(mo), fmt(tm.leads), fmt(tm.su), fmtPct(tm.leads?tm.su/tm.leads*100:null), fmt(tm.dp), fmt(tm.rf), fmt(tm.paid), fmtPct(mc)],
+      tones:['','','','','','','', S.cvrTone(mc)]
+    };
+  });
+  const tAll = agg(trendPool);
+  const cAll = tAll.su ? tAll.paid/tAll.su*100 : null;
+  mRows.push({cls:'tot', cells:['TOTAL', fmt(tAll.leads), fmt(tAll.su), fmtPct(tAll.leads?tAll.su/tAll.leads*100:null), fmt(tAll.dp), fmt(tAll.rf), fmt(tAll.paid), fmtPct(cAll)], tones:['','','','','','','', S.cvrTone(cAll)]});
+  html += `<div class="sec-head"><h2>Tren bulanan</h2><span class="src-tag">New Class Trial · ${esc(scopeLabel)}</span></div>` +
+    S.tbl(['Bulan','Booking','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], mRows);
+
+  html += `<div class="lineage">
+    <h3>Sumber Data &amp; Klasifikasi Class (Exboard Swim)</h3>
+    <ul>
+      <li><b>Class</b> → kolom <code>D (Class)</code> tab <code>New Class Trial</code>: <b>Adaptive</b> = mengandung kata <code>adaptive</code>, <b>Star</b> = bernilai <code>Star</code>, <b>Reguler</b> = kelas umur/Swim lainnya (Cross Poll dipisahkan dan tidak masuk 3 tab ini).</li>
+      <li><b>Age Group</b> → kolom <code>E (Age Group)</code> (baris bergeser sejak 18 Des 2026 diambil dari kolom <code>D Class</code> atau <code>Kids Age</code>).</li>
+      <li><b>Booking, Confirmed, Show Up, Paid DP, Paid Full, Total Paid, CVR, Source Lead</b> → 100% live dari tab <code>New Class Trial</code> (dedupe baris identik, baris bergeser otomatis ditangani).</li>
+    </ul>
+  </div>`;
+
+  $('#view').innerHTML = html;
+  $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim</a> (tab <b>New Class Trial</b>, 100% live) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
+}
+
+async function load(force){
+  if (pulling) return;
+  pulling = true; $('#pullBtn').disabled = true; $('#pullBtn').classList.add('spin');
+  setStatus('busy', 'Menarik data…');
+  try {
+    data = await S.loadAll(force);
+    const dates = data.trials.map(r => r.d).sort();
+    if (dates.length){ minDate = dates[0]; maxDate = dates[dates.length - 1]; }
+    availMonths = [...new Set(data.trials.map(r => r.m))].sort();
+    availWeeks = [...new Set(data.trials.map(r => r.w))].sort();
+    if (!availMonths.includes(ui.month) && availMonths.length) ui.month = availMonths[availMonths.length - 1];
+    if (!availWeeks.includes(ui.week) && availWeeks.length) ui.week = availWeeks[availWeeks.length - 1];
+    if (ui.day > maxDate) ui.day = maxDate;
+    $('#errBox').hidden = true;
+    setStatus('ok', 'Tersinkron · ' + S.fmtTime(data.pulledAt));
+    render();
+  } catch(err){
+    setStatus('err', 'Gagal menarik');
+    $('#errBox').hidden = false;
+    $('#errBox').innerHTML = `<b>Gagal memuat data Exboard Swim.</b> ${esc(err && err.message || '')}`;
+  } finally {
+    pulling = false; $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
+  }
+}
+
+$('#clsTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-cls]'); if (!b) return;
+  ui.cls = b.dataset.cls; ui.age = 'ALL'; saveUi(); render();
+});
+$('#ageTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-age]'); if (!b) return;
+  ui.age = b.dataset.age; saveUi(); render();
+});
+$('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; ui.mode = b.dataset.m; saveUi(); render(); });
+$('#dSel').addEventListener('change', e => { if (e.target.value){ ui.day = e.target.value; saveUi(); render(); } });
+$('#prevBtn').addEventListener('click', () => {
+  if (ui.mode === 'day') ui.day = S.addDays(ui.day, -1);
+  else if (ui.mode === 'week'){ const i = availWeeks.indexOf(ui.week); if (i > 0) ui.week = availWeeks[i-1]; }
+  else if (ui.mode === 'month'){ const i = availMonths.indexOf(ui.month); if (i > 0) ui.month = availMonths[i-1]; }
+  saveUi(); render();
+});
+$('#nextBtn').addEventListener('click', () => {
+  if (ui.mode === 'day') ui.day = S.addDays(ui.day, 1);
+  else if (ui.mode === 'week'){ const i = availWeeks.indexOf(ui.week); if (i < availWeeks.length - 1) ui.week = availWeeks[i+1]; }
+  else if (ui.mode === 'month'){ const i = availMonths.indexOf(ui.month); if (i < availMonths.length - 1) ui.month = availMonths[i+1]; }
+  saveUi(); render();
+});
+$('#pullBtn').addEventListener('click', () => load(true));
+
+load(false);
+})();
+</script>
+</body>
+</html>
