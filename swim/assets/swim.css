@@ -194,6 +194,7 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
 .mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
 .mitem .ml{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .mitem .mv{font-size:18px;font-weight:750;font-variant-numeric:tabular-nums;margin-top:2px}
+.mitem .mv.g{color:var(--good-ink)} .mitem .mv.y{color:var(--warn-ink)} .mitem .mv.r{color:var(--crit-ink)}
 .mitem .ms{font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
 
 /* Data Lineage box */

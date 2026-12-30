@@ -159,7 +159,7 @@ function render(){
         <div class="chead"><span class="cname"><span class="cdot" style="background:${S.CCOLOR[c]}"></span>${c}</span>${S.bandPill(cCvr)}</div>
         <div class="mgrid">
           <div class="mitem"><div class="ml">Show Up</div><div class="mv">${fmt(tc.su)}</div><div class="ms">${fmt(tc.leads)} booking · ${fmtPct(cSuP,0)}</div></div>
-          <div class="mitem"><div class="ml">Total Paid</div><div class="mv">${fmt(tc.paid)}</div><div class="ms">CVR ${fmtPct(cCvr)}</div></div>
+          <div class="mitem"><div class="ml">CVR</div><div class="mv ${S.cvrTone(cCvr)}">${fmtPct(cCvr)}</div><div class="ms">${fmt(tc.paid)} total paid</div></div>
           <div class="mitem"><div class="ml">FP SD / Full / DP</div><div class="mv">${fmt(fc)} <span class="muted" style="font-size:12px">(${fmt(tc.rf)}/${fmt(tc.dp)})</span></div><div class="ms">Full Pay ${fmtPct(tc.paid?tc.rf/tc.paid*100:null,0)}</div></div>
           <div class="mitem"><div class="ml">Revenue</div><div class="mv" style="font-size:16px">${fmtRp(rc)}</div><div class="ms">Revenue Record</div></div>
         </div>
