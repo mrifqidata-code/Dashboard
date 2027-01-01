@@ -9,7 +9,7 @@ const ROOT = new URL('../', document.currentScript.src).href;
 const AREA_KEY = 'dashboardApp.areas';
 const AREA_AUTO_KEY = 'dashboardApp.areas.auto';         // penanda migrasi area tersimpan
 const AREA_DEFAULT = ['KLM','KWC','PML','BTU','PDP','PLT','MKS'];
-const AREA_EXTRA = ['TMP','HIB'];
+const AREA_EXTRA = ['TMP','HIB','SDJ','QBG','BDS'];
 const AREA_KNOWN = AREA_DEFAULT.concat(AREA_EXTRA);
 const cleanCode = s => String(s == null ? '' : s).toUpperCase().trim();
 const areas = {
@@ -39,33 +39,44 @@ const areas = {
 const centers = () => areas.get();
 const CENTERS = areas.get();
 /* ---------- Roster SA per center (dipakai halaman Student Advisor) ----------
-   Satu sumber nama & center; halaman Weekly dan SUNP memakai daftar ini. */
+   Satu sumber nama & center; halaman Weekly dan SUNP memakai daftar ini.
+   Alias SA resmi 2027: Siska+Chika, Fany+Fani, Reza+Rezy, Keshya+Keysha, Annisfiah+Annisfiyah, Rubi+Ruby.
+   JANGAN gabungkan: Dhika != Dhita, Fertika != Tika, Riska != Rizky. */
+const SA_ALIAS = {
+  chika: 'siska',
+  fani: 'fany',
+  rezy: 'reza',
+  keysha: 'keshya',
+  annisfiyah: 'annisfiah',
+  ruby: 'rubi'
+};
+const normSaName = s => { const k = String(s||'').trim().toLowerCase(); return SA_ALIAS[k] || k; };
 const SA_ROSTER = {
   KLM: ['Siska','Intan','Abdul','Cindy'],
   KWC: ['Dhika','Kany','Reza','Omah','Keshya','Yoga'],
   PML: ['Ratna','Laras','Annisfiah','Diana'],
   BTU: ['Fertika','Putri','Shafa','Ayu'],
-  // HIB & TMP aktif bila dicentang di pemilih Area (Area 8).
+  // HIB & TMP aktif bila dicentang di pemilih Area.
   HIB: ['Agung','Mayda','Vina','Gema','Rubi'],
   TMP: ['Ety','Fany','Sari','Algi'],
   // MKS = center baru (mulai 12 Des 2026); Ety ikut MKS dan masih tercatat di TMP untuk data lama.
   MKS: ['Ainil','Indiva','Ety'],
   PLT: ['Aldi','Enny','Riska'],
-  // Omah ikut PDP dan juga tercatat di KWC.
-  PDP: ['Chika','Dhita','Omah']
+  // Omah ikut PDP dan juga tercatat di KWC. (Chika digabung ke Siska sesuai alias 2027.)
+  PDP: ['Dhita','Omah']
 };
 // Indeks roster: satu nama bisa tercatat di lebih dari satu center (mis. Ety di TMP & MKS).
-// Baris Register Trial dicocokkan ke center-nya; bila center baris bukan center roster, pakai entri pertama.
+// Baris New Class Trial dicocokkan ke center-nya; bila center baris bukan center roster, pakai entri pertama.
 const SA_ENTRIES = [], SA_INDEX = new Map();
 Object.entries(SA_ROSTER).forEach(([c, list]) => list.forEach((n, i) => {
-  const k = n.toLowerCase();
+  const k = normSaName(n);
   const meta = {name:n, center:c, order:i, key:c.toLowerCase() + '|' + k};
   SA_ENTRIES.push(meta);
   if (!SA_INDEX.has(k)) SA_INDEX.set(k, []);
   SA_INDEX.get(k).push(meta);
 }));
 function saRosterFor(name, center){
-  const a = SA_INDEX.get(String(name||'').trim().toLowerCase());
+  const a = SA_INDEX.get(normSaName(name));
   if (!a || !a.length) return null;
   if (a.length === 1) return a[0];
   const c = String(center||'').trim().toUpperCase();
@@ -167,7 +178,8 @@ async function fetchPublicCsv(id, sheet){
    (F kosong, G = Phone No): J berisi umur, SA pindah ke K, Show up ke O, jenis fee ke P
    atau Paid Amount Q, Reasons ke V, Parent Engagement ke AA. Deteksi per baris supaya
    baris lama tetap terbaca. */
-const NCT_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';
+const NCT_ID = '1ZAzT3l95nfLrs6Q2vF5n8WbpQC9ha35YX1Px__-B38c';          // Exboard Swim 2027 (Active)
+const NCT_ARCHIVE_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';  // Exboard Swim 2026 (Archive lookback)
 const NCT_SHEET = 'New Class Trial';
 const NCT_PHONE_RE = /^[\d\s+.,()-]{8,}$/;
 const NCT_AGE_RE = /(tahun|thn|bulan|bln|\bth\b|\bmo\b|\byo\b)/i;
@@ -216,9 +228,9 @@ function nctFee(v){
   if (/^(regis \+ )?member fee$/.test(s) || /^regis(t)? fee \+ member( fee)?$/.test(s)) return 'rf';
   return '';
 }
-async function nctRows(from, to){
+async function fetchNctOne(id, from, to){
   const tq = `select * where B >= date '${from}' and B <= date '${to}'`;
-  const url = `https://docs.google.com/spreadsheets/d/${NCT_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(NCT_SHEET)}&tq=${encodeURIComponent(tq)}`;
+  const url = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(NCT_SHEET)}&tq=${encodeURIComponent(tq)}`;
   const res = await fetch(url, {cache:'no-store', credentials:'omit'});
   if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), {code:'gviz'});
   const rows = parseCSV(await res.text());
@@ -252,6 +264,19 @@ async function nctRows(from, to){
     });
   }
   return out;
+}
+async function nctRows(from, to){
+  const jobs = [];
+  if (from < '2027-01-01'){
+    const hi = to < '2027-01-01' ? to : '2026-12-31';
+    jobs.push(fetchNctOne(NCT_ARCHIVE_ID, from, hi));
+  }
+  if (to >= '2027-01-01'){
+    const lo = from >= '2027-01-01' ? from : '2027-01-01';
+    jobs.push(fetchNctOne(NCT_ID, lo, to));
+  }
+  const parts = await Promise.all(jobs);
+  return parts.flat();
 }
 
 /* ---------- Data murid (privat) ---------- */

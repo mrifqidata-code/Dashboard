@@ -1,34 +1,62 @@
-/* Sparks Swim Dashboard (v2) — Shared Live Data Layer (Exboard Swim) */
+/* Sparks Swim Dashboard (v2) — Shared Live Data Layer (Exboard Swim 2027 + Archive 2026) */
 (function(){
 'use strict';
 
-const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';
+const EX_ID = '1ZAzT3l95nfLrs6Q2vF5n8WbpQC9ha35YX1Px__-B38c';          // Exboard Swim 2027 (Active)
+const EX_ARCHIVE_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';  // Exboard Swim 2026 (Archive / Dec 2026 lookback)
+const CM_DASHBOARD_ID = '1Rsg8yHU5Mi68HjQya-x6n1SpESIaEurB0sYQqbsjBTA';
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
-const MIN_DATE = '2026-05-01';
-const CENTERS = ['KLM', 'KWC', 'PML', 'BTU', 'PDP', 'PLT', 'MKS', 'TMP', 'HIB'];
+
+const MIN_DATE = '2026-12-01';
+const DEFAULT_MONTH = '2027-01';
+const MONTHS_WINDOW = [
+  '2026-12',
+  '2027-01','2027-02','2027-03','2027-04','2027-05','2027-06',
+  '2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'
+];
+
+// 12 center aktif di Exboard Swim 2027
+const CENTERS = ['KLM', 'KWC', 'PML', 'TMP', 'BTU', 'HIB', 'PLT', 'PDP', 'SDJ', 'MKS', 'QBG', 'BDS'];
 const CCOLOR = {
-  KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)',
-  PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)', MKS:'var(--s9)'
+  KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', TMP:'var(--s7)',
+  BTU:'var(--s4)', HIB:'var(--s8)', PLT:'var(--s6)', PDP:'var(--s5)',
+  SDJ:'var(--s10)', MKS:'var(--s9)', QBG:'var(--s11)', BDS:'var(--s12)'
 };
 const AGES = ['Baby', 'Tiny', 'Little', 'Kids', 'Star', 'Adaptive', 'Lainnya'];
 
-// Roster 36 SA aktif across 9 centers (sama persis dengan Dashboard Swim utama).
+// Alias SA resmi 2027:
+// Gabungkan: Siska+Chika, Fany+Fani, Reza+Rezy, Keshya+Keysha, Annisfiah+Annisfiyah, Rubi+Ruby.
+// JANGAN gabungkan: Dhika != Dhita, Fertika != Tika, Riska != Rizky.
+const SA_ALIAS = {
+  chika: 'siska',
+  fani: 'fany',
+  rezy: 'reza',
+  keysha: 'keshya',
+  annisfiyah: 'annisfiah',
+  ruby: 'rubi'
+};
+function normSaName(raw){
+  const k = T(raw).toLowerCase();
+  return SA_ALIAS[k] || k;
+}
+
+// Roster SA per center (Siska+Chika digabung ke Siska; Dhika != Dhita, Fertika != Tika, Riska != Rizky)
 const SA_ROSTER = {
   KLM: ['Siska','Intan','Abdul','Cindy'],
   KWC: ['Dhika','Kany','Reza','Omah','Keshya','Yoga'],
   PML: ['Ratna','Laras','Annisfiah','Diana'],
-  BTU: ['Fertika','Putri','Shafa','Ayu'],
-  PDP: ['Chika','Dhita','Omah'],
-  PLT: ['Aldi','Enny','Riska'],
-  MKS: ['Ainil','Indiva','Ety'],
   TMP: ['Ety','Fany','Sari','Algi'],
-  HIB: ['Agung','Mayda','Vina','Gema','Rubi']
+  BTU: ['Fertika','Putri','Shafa','Ayu'],
+  HIB: ['Agung','Mayda','Vina','Gema','Rubi'],
+  PLT: ['Aldi','Enny','Riska'],
+  PDP: ['Dhita','Omah'],
+  MKS: ['Ainil','Indiva','Ety']
 };
 
 const SA_ENTRIES = [];
 const SA_INDEX = new Map();
 Object.entries(SA_ROSTER).forEach(([center, list]) => list.forEach((name, order) => {
-  const k = name.toLowerCase();
+  const k = normSaName(name);
   const meta = { center, name, order, key: center.toLowerCase() + '|' + k };
   SA_ENTRIES.push(meta);
   if (!SA_INDEX.has(k)) SA_INDEX.set(k, []);
@@ -36,7 +64,9 @@ Object.entries(SA_ROSTER).forEach(([center, list]) => list.forEach((name, order)
 }));
 
 function matchSA(name, center){
-  const list = SA_INDEX.get(T(name).toLowerCase());
+  const k = normSaName(name);
+  if (!k) return null;
+  const list = SA_INDEX.get(k);
   if (!list || !list.length) return null;
   if (list.length === 1) return list[0];
   const c = T(center).toUpperCase();
@@ -95,7 +125,7 @@ function toIso(s){
 }
 function isoOf(d){ return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
 const TODAY = isoOf(new Date());
-const CUR_MONTH = TODAY.slice(0, 7);
+const CUR_MONTH = TODAY >= '2027-01-01' ? TODAY.slice(0, 7) : DEFAULT_MONTH;
 function addDays(s, n){ const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d); }
 function isoWeekOf(s){
   const d = new Date(s + 'T12:00:00');
@@ -139,17 +169,18 @@ function parseCSV(text){
   if (cell !== '' || row.length){ row.push(cell); rows.push(row); }
   return rows;
 }
-async function gvizCsv(sheet, tq){
+async function gvizCsvFrom(id, sheet, tq){
   const params = `tqx=out:csv&sheet=${encodeURIComponent(sheet)}` + (tq ? `&tq=${encodeURIComponent(tq)}` : '');
-  const url = `https://docs.google.com/spreadsheets/d/${EX_ID}/gviz/tq?${params}`;
+  const url = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?${params}`;
   const res = await fetch(url, {cache:'no-store', credentials:'omit'});
-  if (!res.ok) throw new Error(`HTTP ${res.status} saat membaca tab ${sheet}`);
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} saat membaca tab ${sheet}`), {status:res.status, sheet});
   const text = await res.text();
-  if (/^\s*<(!doctype|html)/i.test(text)) throw new Error(`Tab ${sheet} tidak bisa diakses publik.`);
+  if (/^\s*<(!doctype|html)/i.test(text)) throw Object.assign(new Error(`Tab ${sheet} belum dibagikan publik (Viewer).`), {code:'private', sheet});
   return text;
 }
+const gvizCsv = (sheet, tq) => gvizCsvFrom(EX_ID, sheet, tq);
 
-/* ---------- Parse Exboard Swim: New Class Trial, Revenue Record, Student Database ---------- */
+/* ---------- Parse Exboard Swim 2027: New Class Trial, Revenue Record, Student Database ---------- */
 const PHONE_RE = /^[\d\s+.,()-]{8,}$/;
 const AGE_TXT_RE = /(tahun|thn|bulan|bln|\bth\b|\bmo\b|\byo\b)/i;
 
@@ -190,7 +221,7 @@ function feeKind(v){
   return '';
 }
 
-function parseTrials(text){
+function parseTrials(text, minD, maxD){
   const rows = parseCSV(text);
   const head = (rows[0] || []).map(h => T(h).toLowerCase());
   const col = (...names) => { for (const n of names){ const j = head.indexOf(n); if (j >= 0) return j; } return -1; };
@@ -206,10 +237,10 @@ function parseTrials(text){
     const cells = r.map(T);
     if (!cells.some(Boolean)) continue;
     const k = cells.join('\u0001');
-    if (seen.has(k)) continue; // dedupe baris ganda persis
+    if (seen.has(k)) continue;
     seen.add(k);
     const d = toIso(cells[ix.d]);
-    if (!d || d < MIN_DATE || d > TODAY) continue;
+    if (!d || (minD && d < minD) || (maxD && d > maxD)) continue;
     const c = (cells[ix.c] || '').toUpperCase();
     if (!CENTERS.includes(c)) continue;
     const sh = !cells[ix.ph] && (PHONE_RE.test(cells[ix.pa] || '') || (AGE_TXT_RE.test(cells[ix.sa] || '') && !AGE_TXT_RE.test(cells[ix.ka] || '')));
@@ -239,21 +270,34 @@ function parseTrials(text){
   return out;
 }
 
-function parseRevenue(text){
+// Revenue Record (A=Center, C=Sparks ID, S=Tgl Bayar, H=Amount, J=SA) — lengkap 2026+2027.
+// Sekaligus menghitung First Pay per Sparks ID unik (MIN(Tgl Bayar)) untuk PCVR CM!
+function parseRevenueAndFirstPay(text){
   const rows = parseCSV(text);
-  const out = [];
+  const revs = [];
+  const firstBySid = new Map(); // sid -> {sid, c, d}
   for (let i = 1; i < rows.length; i++){
     const r = rows[i];
-    if (!r || r.length < 3) continue;
+    if (!r || r.length < 4) continue;
     const c = T(r[0]).toUpperCase();
-    if (!CENTERS.includes(c)) continue;
-    const d = toIso(r[1]);
-    if (!d || d < MIN_DATE || d > TODAY) continue;
-    const amt = num(r[2]);
-    if (!amt) continue;
-    out.push({ c, d, m: d.slice(0, 7), w: isoWeekOf(d), amt, sa: T(r[3]) });
+    const sid = T(r[1]).toUpperCase();
+    const d = toIso(r[2]);
+    const amt = num(r[3]);
+    const sa = T(r[4]);
+    if (!d) continue;
+    if (CENTERS.includes(c) && amt && d >= MIN_DATE){
+      revs.push({ c, d, m: d.slice(0, 7), w: isoWeekOf(d), amt, sa });
+    }
+    // PCVR CM: MIN(Tgl Bayar) across ALL 2026+2027 rows per Sparks ID unik
+    if (sid && CENTERS.includes(c) && amt > 0){
+      const prev = firstBySid.get(sid);
+      if (!prev || d < prev.d){
+        firstBySid.set(sid, { sid, c, d, m: d.slice(0, 7), w: isoWeekOf(d) });
+      }
+    }
   }
-  return out;
+  const firstPays = [...firstBySid.values()].filter(x => x.d >= MIN_DATE);
+  return { revs, firstPays };
 }
 
 function parseFpSd(text){
@@ -265,8 +309,31 @@ function parseFpSd(text){
     const c = T(r[0]).toUpperCase();
     if (!CENTERS.includes(c)) continue;
     const d = toIso(r[2]);
-    if (!d || d < MIN_DATE || d > TODAY) continue;
+    if (!d || d < MIN_DATE) continue;
     out.push({ c, sa: T(r[1]), d, m: d.slice(0, 7), w: isoWeekOf(d) });
+  }
+  return out;
+}
+
+// Reguler Class Availability (A=Center, B=Age Group, C=Day, D=Time, F=Cap, G=Used, M=Lane Aktif?, N=Slot Target?)
+function parseUtil(text){
+  const rows = parseCSV(text);
+  const out = [];
+  for (let i = 1; i < rows.length; i++){
+    const r = rows[i];
+    if (!r || r.length < 8) continue;
+    const c = T(r[0]).toUpperCase();
+    if (!CENTERS.includes(c)) continue;
+    const age = T(r[1]) || 'Kosong';
+    const dayRaw = T(r[2]);
+    const dayMatch = /(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu)/i.exec(dayRaw);
+    const day = dayMatch ? dayMatch[1][0].toUpperCase() + dayMatch[1].slice(1).toLowerCase() : dayRaw;
+    const time = T(r[3]);
+    const cap = num(r[4]);
+    const used = num(r[5]);
+    const laneActive = T(r[6]).toUpperCase() === 'TRUE';
+    const slotTarget = T(r[7]).toUpperCase() === 'TRUE';
+    out.push({ c, age, day, time, cap, used, laneActive, slotTarget });
   }
   return out;
 }
@@ -274,28 +341,44 @@ function parseFpSd(text){
 let memCache = null;
 async function loadAll(force){
   if (!force && memCache && (Date.now() - memCache.pulledAt < 5 * 60 * 1000)) return memCache;
-  const [trCsv, revCsv, sdCsv] = await Promise.all([
-    gvizCsv('New Class Trial', `select * where B >= date '${MIN_DATE}' and B <= date '${TODAY}'`),
-    gvizCsv('Revenue Record', `select A, S, H, J where S >= date '${MIN_DATE}' and S <= date '${TODAY}'`),
-    gvizCsv('Student Database', `select A, CA, BZ where E = 'Full'`)
+  // Tarik 2027 live dari Exboard Swim 2027, plus Dec 2026 lookback dari Exboard 2026 Archive
+  const [tr2027Csv, revCsv, sdCsv, trDec2026Csv] = await Promise.all([
+    gvizCsv('New Class Trial', `select * where B >= date '2027-01-01'`),
+    gvizCsv('Revenue Record', `select A, C, S, H, J where S is not null`),
+    gvizCsv('Student Database', `select A, CA, BZ where E = 'Full'`),
+    gvizCsvFrom(EX_ARCHIVE_ID, 'New Class Trial', `select * where B >= date '2026-12-01' and B <= date '2026-12-31'`).catch(() => '')
   ]);
+  const trials2027 = parseTrials(tr2027Csv, '2027-01-01', null);
+  const trialsDec2026 = trDec2026Csv ? parseTrials(trDec2026Csv, '2026-12-01', '2026-12-31') : [];
+  const { revs, firstPays } = parseRevenueAndFirstPay(revCsv);
   memCache = {
-    trials: parseTrials(trCsv),
-    revs: parseRevenue(revCsv),
+    trials: trialsDec2026.concat(trials2027),
+    revs,
+    firstPays,
     fpsd: parseFpSd(sdCsv),
     pulledAt: Date.now()
   };
   return memCache;
 }
 
+let utilCache = null;
+async function loadUtil(force){
+  if (!force && utilCache && (Date.now() - utilCache.pulledAt < 5 * 60 * 1000)) return utilCache;
+  const csv = await gvizCsv('Reguler Class Availability', 'select A, B, C, D, F, G, M, N where A is not null');
+  utilCache = { rows: parseUtil(csv), pulledAt: Date.now() };
+  return utilCache;
+}
+
 /* ---------- Navigasi & Komponen UI ---------- */
 const ICON_SWIM = '<svg viewBox="0 0 24 24"><path d="M2 16c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0"/><path d="M2 20c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0"/><circle cx="15" cy="7" r="2"/><path d="M7 13l4-3 3 2 3-2"/></svg>';
 const ICON_ACQ = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
 const ICON_CLASS = '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg>';
+const ICON_UTIL = '<svg viewBox="0 0 24 24"><path d="M3 17h18M5 17V9h4v8M10 17V5h4v12M15 17v-6h4v6"/></svg>';
 const ICON_SA = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 11l2 2 3.5-4"/></svg>';
 
 function mountShell(activeId, title, subtitle){
-  try { localStorage.setItem('swimV2.last', activeId === 'sa' ? 'sa/' : activeId === 'class' ? 'class/' : 'acquisition/'); } catch(e){}
+  const routes = {acquisition:'acquisition/', class:'class/', utilisasi:'utilisasi/', sa:'sa/'};
+  try { localStorage.setItem('swimV2.last', routes[activeId] || 'acquisition/'); } catch(e){}
   const header = document.querySelector('header.top');
   if (!header) return;
   header.innerHTML = `<div class="wrap top-inner">
@@ -307,6 +390,7 @@ function mountShell(activeId, title, subtitle){
     <nav class="appnav" aria-label="Menu utama">
       <a href="${ROOT}acquisition/"${activeId === 'acquisition' ? ' aria-current="page"' : ''}>${ICON_ACQ}<span>Acquisition</span></a>
       <a href="${ROOT}class/"${activeId === 'class' ? ' aria-current="page"' : ''}>${ICON_CLASS}<span>Class</span></a>
+      <a href="${ROOT}utilisasi/"${activeId === 'utilisasi' ? ' aria-current="page"' : ''}>${ICON_UTIL}<span>Utilisasi</span></a>
       <a href="${ROOT}sa/"${activeId === 'sa' ? ' aria-current="page"' : ''}>${ICON_SA}<span>SA</span></a>
     </nav>
     <div class="right">
@@ -345,10 +429,16 @@ const cvrTone = v => v == null ? '' : v >= 45 ? 'g' : v < 35 ? 'r' : 'y';
 const bandOf = v => v == null ? null : v >= 45 ? 'P1' : v >= 40 ? 'P2' : 'P3';
 const bandPill = v => { const b = bandOf(v); return b ? `<span class="bd ${b.toLowerCase()}">${b}</span>` : '<span class="muted">–</span>'; };
 
+function errHelp(err){
+  const msg = esc(err && err.message || '');
+  return `<b>Gagal memuat data Exboard Swim 2027.</b> ${msg} — Pastikan <a href="${EX_URL}" target="_blank" rel="noopener">Exboard Swim 2027</a> sudah dibagikan <b>Siapa saja yang memiliki link (Viewer)</b>, lalu klik tarik ulang.`;
+}
+
 window.DS = {
-  EX_ID, EX_URL, MIN_DATE, CENTERS, CCOLOR, AGES, SA_ROSTER, SA_ENTRIES, matchSA,
+  EX_ID, EX_ARCHIVE_ID, CM_DASHBOARD_ID, EX_URL, MIN_DATE, DEFAULT_MONTH, MONTHS_WINDOW,
+  CENTERS, CCOLOR, AGES, SA_ALIAS, SA_ROSTER, SA_ENTRIES, normSaName, matchSA,
   ROOT, esc, T, lsGet, lsSet, fmt, fmtPct, fmtRp, fmtTime, num,
   TODAY, CUR_MONTH, addDays, isoWeekOf, mondayOf, monthLabel, dayLabel, weekRangeShort,
-  loadAll, mountShell, centerChips, kpi, bars, tbl, cvrTone, bandOf, bandPill
+  loadAll, loadUtil, mountShell, centerChips, kpi, bars, tbl, cvrTone, bandOf, bandPill, errHelp
 };
 })();

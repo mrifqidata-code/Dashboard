@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Class Utilization · Sparks Swim</title>
+<meta name="description" content="Class Utilization (Util Lane %, Util Member %, Bonus Star) Sparks Swim dari Exboard Swim 2027.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/swim.css">
+</head>
+<body>
+<header class="top"></header>
+
+<div class="fbar">
+  <div class="wrap fb">
+    <div class="cchips" id="cChips" role="group" aria-label="Filter center"></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="notice err" id="errBox" hidden></div>
+  <div id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  <div class="foot" id="foot"></div>
+</main>
+
+<script src="../assets/swim.js"></script>
+<script>
+(function(){
+'use strict';
+const S = DS, {esc, fmt, fmtPct} = S;
+const $ = s => document.querySelector(s);
+S.mountShell('utilisasi', 'Class Utilization · Sparks Swim', '12 Center · Reguler Class Availability');
+
+const UI_KEY = 'swimV2.utilUi.v1';
+let ui = Object.assign({center:'ALL'}, S.lsGet(UI_KEY) || {});
+let data = null, pulling = false;
+const DAYS = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+
+function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
+function saveUi(){ S.lsSet(UI_KEY, ui); }
+function utilTone(v){ return v == null ? '' : v >= 70 ? 'g' : v < 40 ? 'r' : 'y'; }
+
+function aggUtil(list){
+  let slotCap = 0, slotUsed = 0, sumCap = 0, sumUsed = 0, bonusStarUsed = 0, bonusStarSlots = 0;
+  for (const r of list){
+    if (!r.laneActive) continue;
+    if (r.slotTarget){
+      if (r.cap > 0) slotCap++;
+      if (r.used > 0) slotUsed++;
+      sumCap += r.cap;
+      sumUsed += r.used;
+    } else {
+      bonusStarUsed += r.used;
+      if (r.used > 0) bonusStarSlots++;
+    }
+  }
+  const utilLane = slotCap ? slotUsed / slotCap * 100 : null;
+  const utilMember = sumCap ? sumUsed / sumCap * 100 : null;
+  return {slotCap, slotUsed, sumCap, sumUsed, utilLane, utilMember, bonusStarUsed, bonusStarSlots};
+}
+
+function render(){
+  S.centerChips($('#cChips'), ui.center, c => { ui.center = c; saveUi(); render(); });
+  if (!data) return;
+
+  const scopeLabel = ui.center === 'ALL' ? `Semua center (${S.CENTERS.length} center)` : ui.center;
+  $('#sub').textContent = `${scopeLabel} · Lane Aktif & Slot Target`;
+
+  const inScope = data.rows.filter(r => ui.center === 'ALL' || r.c === ui.center);
+  const t = aggUtil(inScope);
+
+  let html = `<div class="kpis kpis4">
+    ${S.kpi('Util Lane %', fmtPct(t.utilLane), `${fmt(t.slotUsed)} slot terisi ÷ ${fmt(t.slotCap)} slot cap > 0`, utilTone(t.utilLane), 'Reguler Class Availability · Col M & N = TRUE')}
+    ${S.kpi('Util Member %', fmtPct(t.utilMember), `${fmt(t.sumUsed)} murid ÷ ${fmt(t.sumCap)} kapasitas`, utilTone(t.utilMember), 'SUM(Used) ÷ SUM(Cap) · Slot Target')}
+    ${S.kpi('Kursi Terpakai / Cap', `${fmt(t.sumUsed)} <span class="muted" style="font-size:15px">/ ${fmt(t.sumCap)}</span>`, `Sisa ${fmt(Math.max(0, t.sumCap - t.sumUsed))} kursi kosong`, '', 'Slot Target Reguler (exclude jam Star)')}
+    ${S.kpi('Bonus Star (Used)', fmt(t.bonusStarUsed), `${fmt(t.bonusStarSlots)} slot Star terisi (07:30/08:15/18:00/18:15)`, '', 'Lane Aktif = TRUE · Slot Target = FALSE')}
+  </div>`;
+
+  // Per Center
+  if (ui.center === 'ALL'){
+    const cRows = S.CENTERS.map(c => {
+      const tc = aggUtil(data.rows.filter(r => r.c === c));
+      const badge = `<span class="chip"><span class="cdot" style="background:${S.CCOLOR[c]};margin-right:5px"></span>${c}</span>`;
+      return {
+        cells:[badge, fmt(tc.slotUsed), fmt(tc.slotCap), fmtPct(tc.utilLane), fmt(tc.sumUsed), fmt(tc.sumCap), fmtPct(tc.utilMember), fmt(tc.bonusStarUsed)],
+        tones:['','','', utilTone(tc.utilLane), '','', utilTone(tc.utilMember), '']
+      };
+    });
+    cRows.push({
+      cls:'tot',
+      cells:['TOTAL', fmt(t.slotUsed), fmt(t.slotCap), fmtPct(t.utilLane), fmt(t.sumUsed), fmt(t.sumCap), fmtPct(t.utilMember), fmt(t.bonusStarUsed)],
+      tones:['','','', utilTone(t.utilLane), '','', utilTone(t.utilMember), '']
+    });
+    html += `<div class="sec-head"><h2>Utilisasi per center (${S.CENTERS.length} center)</h2><span class="src-tag">Ref. 08 Class Utilization &amp; 09 Lane Aktif</span></div>` +
+      S.tbl(['Center','Slot Used>0','Slot Cap>0','Util Lane %','SUM Used','SUM Cap','Util Member %','Bonus Star (Used)'], cRows);
+  }
+
+  // Per Age Group & Per Hari (hanya baris Lane Aktif & Slot Target)
+  const targetRows = inScope.filter(r => r.laneActive && r.slotTarget);
+
+  const byAge = new Map();
+  for (const r of targetRows){
+    const k = r.age || 'Kosong';
+    let b = byAge.get(k);
+    if (!b){ b = []; byAge.set(k, b); }
+    b.push(r);
+  }
+  const ageStats = [...byAge.entries()].map(([name, rows]) => ({name, u:aggUtil(rows)})).sort((a, b) => b.u.sumUsed - a.u.sumUsed);
+
+  const dayStats = DAYS.map(d => ({name:d, u:aggUtil(targetRows.filter(r => r.day === d))})).filter(x => x.u.slotCap > 0);
+
+  html += `<div class="grid2" style="margin-top:16px">
+    <div class="card"><h3>Util Member % per age group</h3>${ageStats.length
+      ? S.bars(ageStats.map(x => ({label:x.name, value:x.u.utilMember || 0, tone:utilTone(x.u.utilMember), text:fmtPct(x.u.utilMember), sub:`${fmt(x.u.sumUsed)}/${fmt(x.u.sumCap)} · Lane ${fmtPct(x.u.utilLane,0)}`})), {max:100})
+      : '<p class="note">Belum ada data slot target.</p>'}
+    <p class="note">Hanya menghitung baris <code>Lane Aktif? = TRUE</code> &amp; <code>Slot Target? = TRUE</code>.</p></div>
+    <div class="card"><h3>Util Member % per hari</h3>${dayStats.length
+      ? S.bars(dayStats.map(x => ({label:x.name, value:x.u.utilMember || 0, tone:utilTone(x.u.utilMember), text:fmtPct(x.u.utilMember), sub:`${fmt(x.u.sumUsed)}/${fmt(x.u.sumCap)} · Lane ${fmtPct(x.u.utilLane,0)}`})), {max:100})
+      : '<p class="note">Belum ada data hari.</p>'}
+    <p class="note">Distribusi Senin–Minggu dari 12 Schedule Dashboard.</p></div>
+  </div>`;
+
+  // Detail Tabel Per Age Group
+  if (ageStats.length){
+    const aRows = ageStats.map(x => ({
+      cells:[esc(x.name), fmt(x.u.slotUsed), fmt(x.u.slotCap), fmtPct(x.u.utilLane), fmt(x.u.sumUsed), fmt(x.u.sumCap), fmtPct(x.u.utilMember)],
+      tones:['','','', utilTone(x.u.utilLane), '','', utilTone(x.u.utilMember)]
+    }));
+    aRows.push({
+      cls:'tot',
+      cells:['TOTAL', fmt(t.slotUsed), fmt(t.slotCap), fmtPct(t.utilLane), fmt(t.sumUsed), fmt(t.sumCap), fmtPct(t.utilMember)],
+      tones:['','','', utilTone(t.utilLane), '','', utilTone(t.utilMember)]
+    });
+    html += `<div class="sec-head"><h2>Detail per age group (Slot Target)</h2><span class="src-tag">Reguler Class Availability · Col B</span></div>` +
+      S.tbl(['Age Group','Slot Used>0','Slot Cap>0','Util Lane %','SUM Used','SUM Cap','Util Member %'], aRows);
+  }
+
+  // Lineage Box
+  html += `<div class="lineage">
+    <h3>Sumber Data &amp; Rumus Class Utilization (Exboard Swim 2027)</h3>
+    <ul>
+      <li><b>Sumber utama</b> → tab <code>Reguler Class Availability</code> (<code>A:N</code>, ditarik langsung dari 12 Schedule Dashboard / 10 lane).</li>
+      <li><b>Filter wajib</b> → hanya baris <code>Lane Aktif? = TRUE</code> (<code>kol. M</code>, mengacu ke tab <code>09 Lane Aktif</code>) dan <code>Slot Target? = TRUE</code> (<code>kol. N</code>, otomatis mengecualikan jam Star <code>07:30</code>, <code>08:15</code>, <code>18:00</code>, <code>18:15</code>).</li>
+      <li><b>Util Lane %</b> = <code>COUNT(Used &gt; 0) ÷ COUNT(Cap &gt; 0)</code> · <b>Util Member %</b> = <code>SUM(Used) ÷ SUM(Cap)</code>.</li>
+      <li><b>Bonus Star (Used)</b> = <code>SUM(Used)</code> pada baris <code>Lane Aktif? = TRUE</code> &amp; <code>Slot Target? = FALSE</code>, ditampilkan terpisah agar tidak mendistorsi utilisasi reguler.</li>
+    </ul>
+  </div>`;
+
+  $('#view').innerHTML = html;
+  $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim 2027</a> (tab <b>Reguler Class Availability</b>, 100% live) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
+}
+
+async function load(force){
+  if (pulling) return;
+  pulling = true; $('#pullBtn').disabled = true; $('#pullBtn').classList.add('spin');
+  setStatus('busy', 'Menarik data…');
+  try {
+    data = await S.loadUtil(force);
+    $('#errBox').hidden = true;
+    setStatus('ok', 'Tersinkron · ' + S.fmtTime(data.pulledAt));
+    render();
+  } catch(err){
+    setStatus('err', 'Gagal menarik');
+    $('#errBox').hidden = false;
+    $('#errBox').innerHTML = S.errHelp(err);
+  } finally {
+    pulling = false; $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
+  }
+}
+
+$('#pullBtn').addEventListener('click', () => load(true));
+load(false);
+})();
+</script>
+</body>
+</html>

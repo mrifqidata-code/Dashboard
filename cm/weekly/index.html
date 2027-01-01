@@ -132,10 +132,10 @@ const $ = s => document.querySelector(s);
 DA.mountCM('weekly');
 
 /* ================= Konfigurasi ================= */
-const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab New Class Trial
+const EX_ID = '1ZAzT3l95nfLrs6Q2vF5n8WbpQC9ha35YX1Px__-B38c';   // Exboard Swim 2027: tab New Class Trial
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
-const MIN_MONTH = '2026-05';                 // awal data New Class Trial
-const CACHE_KEY = 'saWeekly.cache.v10';
+const MIN_MONTH = '2026-12';                 // Dec 2026 (Archive) + 2027 (Exboard 2027)
+const CACHE_KEY = 'saWeekly.cache.v11';
 const UI_KEY = 'saWeekly.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 // Roster SA per center - satu sumber (DA.SA_ROSTER di shell.js). SA di luar daftar ini tidak dihitung.
@@ -155,7 +155,7 @@ const TH = {cvr:{g:45, r:35}, dpfp:{g:80, r:70}};
 // Ambang P-Band dari tab Settings Exboard: P1 >= 45%, P2 >= 40% CVR SU→Paid,
 // sisanya P3. Band dihitung dari CVR SU→Paid per week (bukan blended).
 const BAND = {p1:45, p2:40};
-const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)',MKS:'var(--s9)'};
+const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)', MKS:'var(--s9)', SDJ:'var(--s10)', QBG:'var(--s11)', BDS:'var(--s12)'};
 const MON3 = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 

@@ -81,18 +81,18 @@ table.mx{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 'use strict';
 const S = DS, {esc, fmt, fmtPct, fmtRp} = S;
 const $ = s => document.querySelector(s);
-S.mountShell('sa', 'SA · Sparks Swim', '36 SA · 9 Center · Live Exboard');
+S.mountShell('sa', 'SA · Sparks Swim', `${S.SA_ENTRIES.length} SA · ${S.CENTERS.length} Center · Live Exboard 2027`);
 
-const UI_KEY = 'swimV2.saUi.v1';
-let ui = Object.assign({view:'summary', mode:'month', metric:'su', sort:'cvr', center:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.CUR_MONTH}, S.lsGet(UI_KEY) || {});
+const UI_KEY = 'swimV2.saUi.v2';
+let ui = Object.assign({view:'summary', mode:'month', metric:'su', sort:'cvr', center:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.DEFAULT_MONTH}, S.lsGet(UI_KEY) || {});
 let data = null, pulling = false;
-let availMonths = [], availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
+let availMonths = S.MONTHS_WINDOW.slice(), availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
 
 function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
 function saveUi(){ S.lsSet(UI_KEY, ui); }
 
 function periodBounds(){
-  if (ui.mode === 'all') return [minDate, maxDate, 'Mei–Des 2026 (Semua)'];
+  if (ui.mode === 'all') return [minDate, maxDate, 'Des 2026–2027 (Semua)'];
   if (ui.mode === 'day') return [ui.day, ui.day, S.dayLabel(ui.day)];
   if (ui.mode === 'week'){
     const a = S.mondayOf(ui.week), b = S.addDays(a, 6);
@@ -173,7 +173,7 @@ function renderSummary(){
   const [from, to, pLabel] = periodBounds();
   const isAll = ui.mode === 'all';
   const scopeLabel = ui.center === 'ALL' ? 'Semua center' : ui.center;
-  $('#sub').textContent = `${pLabel} · ${scopeLabel} · 36 SA Roster`;
+  $('#sub').textContent = `${pLabel} · ${scopeLabel} · ${S.SA_ENTRIES.length} SA Roster`;
 
   const sas = buildSaMap(from, to, isAll).filter(e => ui.center === 'ALL' || e.meta.center === ui.center);
   const tot = sas.reduce((a, e) => { a.su+=e.su; a.dp+=e.dp; a.rf+=e.rf; a.paid+=e.paid; a.fpsd+=e.fpsd; a.rev+=e.rev; return a; }, {su:0,dp:0,rf:0,paid:0,fpsd:0,rev:0});
@@ -246,7 +246,7 @@ function renderWeekly(){
   const fpr = tot.paid ? tot.rf / tot.paid * 100 : null;
 
   let html = `<div class="kpis kpis3">
-    ${S.kpi('Show Up · ' + scopeLabel, fmt(tot.su), `${sas.length} SA · ${availWeeks.length} week`, '', 'New Class Trial · Mei–Des 2026')}
+    ${S.kpi('Show Up · ' + scopeLabel, fmt(tot.su), `${sas.length} SA · ${availWeeks.length} week`, '', 'New Class Trial · Des 2026–2027')}
     ${S.kpi('CVR SU→Paid', fmtPct(cvr), `${fmt(tot.paid)} paid / ${fmt(tot.su)} show up`, S.cvrTone(cvr), 'New Class Trial · Total Paid ÷ Show Up')}
     ${S.kpi('DP → FP', fmtPct(fpr), `${fmt(tot.rf)} full / ${fmt(tot.paid)} paid`, '', 'New Class Trial · Paid Full ÷ Total Paid')}
   </div>`;
@@ -323,11 +323,12 @@ function renderWeekly(){
 
 function lineageHtml(){
   return `<div class="lineage">
-    <h3>Sumber Data &amp; Rumus Penarikan SA (Exboard Swim)</h3>
+    <h3>Sumber Data &amp; Rumus Penarikan SA (Exboard Swim 2027)</h3>
     <ul>
-      <li><b>Show Up, Paid DP, Paid Full, Total Paid, CVR, DP → FP, P-Band</b> → ditarik live dari tab <code>New Class Trial</code> (kolom <code>J * SA</code>, atau <code>K</code> pada baris bergeser sejak 18 Des 2026; dedupe baris identik; semua show up termasuk Cross Poll &amp; 9–12 Yo). Dicocokkan ke roster tetap <b>36 SA di 9 center</b> (nama di 2 center seperti <code>Ety</code> di TMP/MKS dan <code>Omah</code> di KWC/PDP dicocokkan berdasarkan kolom Center barisnya).</li>
-      <li><b>FP SD</b> → ditarik live dari tab <code>Student Database</code> (<code>kol. E = 'Full'</code>, SA <code>kol. CA</code>, Tanggal Full Payment <code>kol. BZ</code>).</li>
-      <li><b>Revenue</b> → ditarik live dari tab <code>Revenue Record</code> (<code>SUM(kol. H)</code>, SA <code>kol. J</code>, Tanggal <code>kol. S</code>).</li>
+      <li><b>Konversi SA/SEA (Trial Date)</b> → Show Up, Paid DP, Paid Full, Total Paid, CVR, DP → FP, dan P-Band tetap memakai metode <b>Tanggal Trial</b> dari tab <code>New Class Trial</code> (Exboard Swim 2027 + lookback Des 2026). (Khusus <b>PCVR CM</b> memakai metode First Pay di tab <b>Acquisition</b>.)</li>
+      <li><b>Alias SA Resmi 2027</b> → otomatis digabungkan: <code>Siska+Chika</code>, <code>Fany+Fani</code>, <code>Reza+Rezy</code>, <code>Keshya+Keysha</code>, <code>Annisfiah+Annisfiyah</code>, <code>Rubi+Ruby</code>. <b>Tidak digabungkan:</b> <code>Dhika ≠ Dhita</code>, <code>Fertika ≠ Tika</code>, <code>Riska ≠ Rizky</code>.</li>
+      <li><b>FP SD</b> → tab <code>Student Database</code> (<code>kol. E = 'Full'</code>, SA <code>kol. CA</code>, Tgl Full Payment <code>kol. BZ</code>).</li>
+      <li><b>Revenue</b> → tab <code>Revenue Record</code> (<code>SUM(kol. H)</code>, SA <code>kol. J</code>, Tgl Bayar <code>kol. S</code>).</li>
     </ul>
   </div>`;
 }
@@ -337,7 +338,7 @@ function render(){
   if (!data) return;
   if (ui.view === 'weekly') renderWeekly();
   else renderSummary();
-  $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim</a> (100% live via gviz CSV) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
+  $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim 2027</a> (100% live via gviz CSV) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
 }
 
 async function load(force){
@@ -348,9 +349,9 @@ async function load(force){
     data = await S.loadAll(force);
     const dates = data.trials.map(r => r.d).sort();
     if (dates.length){ minDate = dates[0]; maxDate = dates[dates.length - 1]; }
-    availMonths = [...new Set(data.trials.map(r => r.m))].sort();
+    availMonths = S.MONTHS_WINDOW.slice();
     availWeeks = [...new Set(data.trials.map(r => r.w))].sort();
-    if (!availMonths.includes(ui.month) && availMonths.length) ui.month = availMonths[availMonths.length - 1];
+    if (!availMonths.includes(ui.month)) ui.month = S.DEFAULT_MONTH;
     if (!availWeeks.includes(ui.week) && availWeeks.length) ui.week = availWeeks[availWeeks.length - 1];
     if (ui.day > maxDate) ui.day = maxDate;
     $('#errBox').hidden = true;
@@ -359,7 +360,7 @@ async function load(force){
   } catch(err){
     setStatus('err', 'Gagal menarik');
     $('#errBox').hidden = false;
-    $('#errBox').innerHTML = `<b>Gagal memuat data Exboard Swim.</b> ${esc(err && err.message || '')}`;
+    $('#errBox').innerHTML = S.errHelp(err);
   } finally {
     pulling = false; $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
   }

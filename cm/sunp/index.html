@@ -116,11 +116,11 @@ const $ = s => document.querySelector(s);
 DA.mountCM('sunp');
 
 /* ================= Konfigurasi ================= */
-const EX_ID = '1CLm1NYROYjPEGisRGw-A2ZMEk7OP6d3pDJywxTBJDXA';   // Exboard: tab New Class Trial
+const EX_ID = '1ZAzT3l95nfLrs6Q2vF5n8WbpQC9ha35YX1Px__-B38c';   // Exboard Swim 2027: tab New Class Trial
 const EX_URL = `https://docs.google.com/spreadsheets/d/${EX_ID}/edit`;
-const MIN_MONTH = '2026-05';                 // awal data New Class Trial
+const MIN_MONTH = '2026-12';                 // Dec 2026 (Archive) + 2027 (Exboard 2027)
 const MIN_DAY = MIN_MONTH + '-01';
-const CACHE_KEY = 'saSunp.cache.v7';
+const CACHE_KEY = 'saSunp.cache.v8';
 const UI_KEY = 'saSunp.ui.v1';
 const STALE_MS = 10 * 60 * 1000;
 const EMPTY = '(belum diisi)';
@@ -130,7 +130,7 @@ const ROSTER = DA.SA_ROSTER;
 const ROSTER_ENTRIES = DA.SA_ENTRIES;
 // Halaman Center Manager: semua center roster, tanpa pemilih Area.
 const CENTERS = DA.AREA_KNOWN.filter(c => ROSTER[c]);
-const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)',MKS:'var(--s9)'};
+const CCOLOR = {KLM:'var(--s1)', KWC:'var(--s2)', PML:'var(--s3)', BTU:'var(--s4)', PDP:'var(--s5)', PLT:'var(--s6)', TMP:'var(--s7)', HIB:'var(--s8)', MKS:'var(--s9)', SDJ:'var(--s10)', QBG:'var(--s11)', BDS:'var(--s12)'};
 const MON3 = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const MON_PJG = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 

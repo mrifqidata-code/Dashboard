@@ -60,14 +60,14 @@
 'use strict';
 const S = DS, {esc, fmt, fmtPct} = S;
 const $ = s => document.querySelector(s);
-S.mountShell('class', 'Class · Sparks Swim', 'Reguler · Star · Adaptive');
+S.mountShell('class', 'Class · Sparks Swim', '12 Center · Reguler · Star · Adaptive');
 
 const CLASSES = ['Reguler', 'Star', 'Adaptive'];
-const UI_KEY = 'swimV2.classUi.v1';
-let ui = Object.assign({mode:'month', center:'ALL', cls:'Reguler', age:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.CUR_MONTH}, S.lsGet(UI_KEY) || {});
+const UI_KEY = 'swimV2.classUi.v2';
+let ui = Object.assign({mode:'month', center:'ALL', cls:'Reguler', age:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.DEFAULT_MONTH}, S.lsGet(UI_KEY) || {});
 if (!CLASSES.includes(ui.cls)) ui.cls = 'Reguler';
 let data = null, pulling = false;
-let availMonths = [], availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
+let availMonths = S.MONTHS_WINDOW.slice(), availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
 
 function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
 function saveUi(){ S.lsSet(UI_KEY, ui); }
@@ -82,7 +82,7 @@ function agg(list){
 }
 
 function periodBounds(){
-  if (ui.mode === 'all') return [minDate, maxDate, 'Mei–Des 2026 (Semua)'];
+  if (ui.mode === 'all') return [minDate, maxDate, 'Des 2026–2027 (Semua)'];
   if (ui.mode === 'day') return [ui.day, ui.day, S.dayLabel(ui.day)];
   if (ui.mode === 'week'){
     const a = S.mondayOf(ui.week), b = S.addDays(a, 6);
@@ -245,7 +245,8 @@ function render(){
 
   // Tren Bulanan untuk class + age group + center terpilih
   const trendPool = data.trials.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && (ui.center === 'ALL' || r.c === ui.center));
-  const mRows = availMonths.slice().reverse().map(mo => {
+  const activeMonths = availMonths.filter(mo => trendPool.some(r => r.m === mo) || mo === ui.month);
+  const mRows = activeMonths.slice().reverse().map(mo => {
     const tm = agg(trendPool.filter(r => r.m === mo));
     const mc = tm.su ? tm.paid/tm.su*100 : null;
     return {
@@ -260,16 +261,16 @@ function render(){
     S.tbl(['Bulan','Booking','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], mRows);
 
   html += `<div class="lineage">
-    <h3>Sumber Data &amp; Klasifikasi Class (Exboard Swim)</h3>
+    <h3>Sumber Data &amp; Klasifikasi Class (Exboard Swim 2027)</h3>
     <ul>
-      <li><b>Class</b> → kolom <code>D (Class)</code> tab <code>New Class Trial</code>: <b>Adaptive</b> = mengandung kata <code>adaptive</code>, <b>Star</b> = bernilai <code>Star</code>, <b>Reguler</b> = kelas umur/Swim lainnya (Cross Poll dipisahkan dan tidak masuk 3 tab ini).</li>
-      <li><b>Age Group</b> → kolom <code>E (Age Group)</code> (baris bergeser sejak 18 Des 2026 diambil dari kolom <code>D Class</code> atau <code>Kids Age</code>).</li>
-      <li><b>Booking, Confirmed, Show Up, Paid DP, Paid Full, Total Paid, CVR, Source Lead</b> → 100% live dari tab <code>New Class Trial</code> (dedupe baris identik, baris bergeser otomatis ditangani).</li>
+      <li><b>Class</b> → kolom <code>D (Class)</code> tab <code>New Class Trial</code> (12 center, 2027 live + lookback Des 2026): <b>Adaptive</b> = mengandung kata <code>adaptive</code>, <b>Star</b> = bernilai <code>Star</code>, <b>Reguler</b> = kelas umur/Swim lainnya (Cross Poll dipisahkan).</li>
+      <li><b>Age Group</b> → kolom <code>E (Age Group)</code> (baris bergeser diambil dari kolom <code>D Class</code> atau <code>Kids Age</code>).</li>
+      <li><b>Booking, Confirmed, Show Up, Paid DP, Paid Full, Total Paid, CVR, Source Lead</b> → 100% live dari tab <code>New Class Trial</code> (dedupe baris identik, nilai <code>Yes/No</code> maupun <code>TRUE/FALSE</code>).</li>
     </ul>
   </div>`;
 
   $('#view').innerHTML = html;
-  $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim</a> (tab <b>New Class Trial</b>, 100% live) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
+  $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim 2027</a> (tab <b>New Class Trial</b>, 100% live) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
 }
 
 async function load(force){
@@ -280,9 +281,9 @@ async function load(force){
     data = await S.loadAll(force);
     const dates = data.trials.map(r => r.d).sort();
     if (dates.length){ minDate = dates[0]; maxDate = dates[dates.length - 1]; }
-    availMonths = [...new Set(data.trials.map(r => r.m))].sort();
+    availMonths = S.MONTHS_WINDOW.slice();
     availWeeks = [...new Set(data.trials.map(r => r.w))].sort();
-    if (!availMonths.includes(ui.month) && availMonths.length) ui.month = availMonths[availMonths.length - 1];
+    if (!availMonths.includes(ui.month)) ui.month = S.DEFAULT_MONTH;
     if (!availWeeks.includes(ui.week) && availWeeks.length) ui.week = availWeeks[availWeeks.length - 1];
     if (ui.day > maxDate) ui.day = maxDate;
     $('#errBox').hidden = true;
@@ -291,7 +292,7 @@ async function load(force){
   } catch(err){
     setStatus('err', 'Gagal menarik');
     $('#errBox').hidden = false;
-    $('#errBox').innerHTML = `<b>Gagal memuat data Exboard Swim.</b> ${esc(err && err.message || '')}`;
+    $('#errBox').innerHTML = S.errHelp(err);
   } finally {
     pulling = false; $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
   }

@@ -8,7 +8,7 @@
 (function(){
   var last = null;
   try { last = localStorage.getItem('swimV2.last'); } catch(e){}
-  if (!/^(acquisition|class|sa)\/$/.test(last || '')) last = 'acquisition/';
+  if (!/^(acquisition|class|utilisasi|sa)\/$/.test(last || '')) last = 'acquisition/';
   location.replace(last);
 })();
 </script>
@@ -20,10 +20,11 @@
 <body style="display:grid;place-items:center;padding:24px">
   <div class="card" style="text-align:center;max-width:340px">
     <h1 style="font-size:18px;margin-bottom:10px">Sparks Swim Dashboard</h1>
-    <p class="muted" style="font-size:13px;margin:0 0 14px">KLM · KWC · PML · BTU · PDP · PLT · MKS · TMP · HIB</p>
-    <div style="display:flex;gap:8px;justify-content:center">
+    <p class="muted" style="font-size:13px;margin:0 0 14px">12 Center · Exboard Swim 2027</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
       <a class="btn" href="acquisition/" style="text-decoration:none">Acquisition</a>
       <a class="btn" href="class/" style="text-decoration:none">Class</a>
+      <a class="btn" href="utilisasi/" style="text-decoration:none">Utilisasi</a>
       <a class="btn" href="sa/" style="text-decoration:none">SA</a>
     </div>
   </div>

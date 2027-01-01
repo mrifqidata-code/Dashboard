@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Acquisition · Sparks Swim</title>
-<meta name="description" content="Dashboard Acquisition & Revenue Sparks Swim (9 center) live dari Exboard Swim.">
+<meta name="description" content="Dashboard Acquisition, PCVR CM & Revenue Sparks Swim (12 center) live dari Exboard Swim 2027.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
@@ -43,12 +43,12 @@
 'use strict';
 const S = DS, {esc, fmt, fmtPct, fmtRp} = S;
 const $ = s => document.querySelector(s);
-S.mountShell('acquisition', 'Acquisition · Sparks Swim', '9 Center · Live Exboard');
+S.mountShell('acquisition', 'Acquisition · Sparks Swim', '12 Center · Live Exboard 2027');
 
-const UI_KEY = 'swimV2.acqUi.v1';
-let ui = Object.assign({mode:'month', center:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.CUR_MONTH}, S.lsGet(UI_KEY) || {});
+const UI_KEY = 'swimV2.acqUi.v2';
+let ui = Object.assign({mode:'month', center:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.DEFAULT_MONTH}, S.lsGet(UI_KEY) || {});
 let data = null, pulling = false;
-let availMonths = [], availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
+let availMonths = S.MONTHS_WINDOW.slice(), availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
 
 function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
 function saveUi(){ S.lsSet(UI_KEY, ui); }
@@ -63,7 +63,7 @@ function aggTrials(list){
 }
 
 function periodBounds(){
-  if (ui.mode === 'all') return [minDate, maxDate, 'Mei–Des 2026 (Semua)'];
+  if (ui.mode === 'all') return [minDate, maxDate, 'Des 2026–2027 (Semua)'];
   if (ui.mode === 'day') return [ui.day, ui.day, S.dayLabel(ui.day)];
   if (ui.mode === 'week'){
     const a = S.mondayOf(ui.week), b = S.addDays(a, 6);
@@ -81,6 +81,14 @@ function revIn(from, to, center, allTime){
     if (allTime || (r.d >= from && r.d <= to)) total += r.amt;
   }
   return total;
+}
+function firstPayIn(from, to, center, allTime){
+  let n = 0;
+  for (const r of data.firstPays){
+    if (center !== 'ALL' && r.c !== center) continue;
+    if (allTime || (r.d >= from && r.d <= to)) n++;
+  }
+  return n;
 }
 function fpsdIn(from, to, center, allTime){
   let n = 0;
@@ -125,41 +133,45 @@ function render(){
   if (!data) return;
   const [from, to, pLabel] = periodBounds();
   const isAll = ui.mode === 'all';
-  const scopeLabel = ui.center === 'ALL' ? 'Semua center (9 center)' : ui.center;
+  const scopeLabel = ui.center === 'ALL' ? `Semua center (${S.CENTERS.length} center)` : ui.center;
   $('#sub').textContent = `${pLabel} · ${scopeLabel}`;
 
   const inPeriod = data.trials.filter(r => isAll || (r.d >= from && r.d <= to));
   const inScope = inPeriod.filter(r => ui.center === 'ALL' || r.c === ui.center);
   const t = aggTrials(inScope);
   const rev = revIn(from, to, ui.center, isAll);
+  const fpUniq = firstPayIn(from, to, ui.center, isAll);
   const fpsd = fpsdIn(from, to, ui.center, isAll);
   const suPct = t.leads ? t.su / t.leads * 100 : null;
   const cvr = t.su ? t.paid / t.su * 100 : null;
+  const pcvr = t.su ? fpUniq / t.su * 100 : null;
   const fpr = t.paid ? t.rf / t.paid * 100 : null;
 
   let html = `<div class="kpis">
     ${S.kpi('Booking / Leads', fmt(t.leads), `Confirmed ${fmt(t.cf)} (${fmtPct(t.leads?t.cf/t.leads*100:null,0)})`, '', 'New Class Trial · 1 baris = 1 peserta')}
-    ${S.kpi('Show Up', fmt(t.su), `${fmtPct(suPct)} dari booking`, '', 'New Class Trial · kol. N/O = TRUE')}
-    ${S.kpi('Total Paid', fmt(t.paid), `CVR ${fmtPct(cvr)} dari show up`, S.cvrTone(cvr), 'New Class Trial · DP + Full')}
-    ${S.kpi('Paid Full / DP', `${fmt(t.rf)} <span class="muted" style="font-size:15px">/ ${fmt(t.dp)}</span>`, `Full Pay Rate ${fmtPct(fpr,0)}`, '', 'New Class Trial · kol. O/P/Q')}
-    ${S.kpi('Acquisition (FP SD)', fmt(fpsd), 'Murid status Full', '', 'Student Database · kol. E & BZ')}
-    ${S.kpi('Total Revenue', fmtRp(rev), esc(ui.center === 'ALL' ? '9 center' : ui.center), '', 'Revenue Record · kol. H & S')}
+    ${S.kpi('Show Up', fmt(t.su), `${fmtPct(suPct)} dari booking`, '', 'New Class Trial · kol. Show Up = Yes/TRUE')}
+    ${S.kpi('PCVR CM (First Pay)', fmtPct(pcvr), `${fmt(fpUniq)} Sparks ID unik ÷ ${fmt(t.su)} SU`, S.cvrTone(pcvr), 'Revenue Record MIN(Tgl Bayar) ÷ Show Up')}
+    ${S.kpi('CVR Trial (SA/SEA)', fmtPct(cvr), `${fmt(t.paid)} total paid (DP + Full)`, S.cvrTone(cvr), 'New Class Trial · Tgl Trial')}
+    ${S.kpi('Paid Full / DP', `${fmt(t.rf)} <span class="muted" style="font-size:15px">/ ${fmt(t.dp)}</span>`, `Full Pay ${fmtPct(fpr,0)} · FP SD ${fmt(fpsd)}`, '', 'New Class Trial + Student Database')}
+    ${S.kpi('Total Revenue', fmtRp(rev), esc(ui.center === 'ALL' ? `${S.CENTERS.length} center` : ui.center), '', 'Revenue Record · kol. H & S')}
   </div>`;
 
   // Per Center Cards
   if (ui.center === 'ALL'){
-    html += `<div class="sec-head"><h2>Per center</h2><span class="src-tag">New Class Trial + Student Database + Revenue Record</span></div><div class="grid3">`;
+    html += `<div class="sec-head"><h2>Per center (${S.CENTERS.length} center)</h2><span class="src-tag">New Class Trial + Revenue Record (First Pay) + Student Database</span></div><div class="grid3">`;
     for (const c of S.CENTERS){
       const tc = aggTrials(inPeriod.filter(r => r.c === c));
       const rc = revIn(from, to, c, isAll);
+      const fpc = firstPayIn(from, to, c, isAll);
       const fc = fpsdIn(from, to, c, isAll);
       const cCvr = tc.su ? tc.paid / tc.su * 100 : null;
+      const cPcvr = tc.su ? fpc / tc.su * 100 : null;
       const cSuP = tc.leads ? tc.su / tc.leads * 100 : null;
       html += `<div class="ccard" style="--cc:${S.CCOLOR[c]}">
-        <div class="chead"><span class="cname"><span class="cdot" style="background:${S.CCOLOR[c]}"></span>${c}</span>${S.bandPill(cCvr)}</div>
+        <div class="chead"><span class="cname"><span class="cdot" style="background:${S.CCOLOR[c]}"></span>${c}</span>${S.bandPill(cPcvr)}</div>
         <div class="mgrid">
           <div class="mitem"><div class="ml">Show Up</div><div class="mv">${fmt(tc.su)}</div><div class="ms">${fmt(tc.leads)} booking · ${fmtPct(cSuP,0)}</div></div>
-          <div class="mitem"><div class="ml">CVR</div><div class="mv ${S.cvrTone(cCvr)}">${fmtPct(cCvr)}</div><div class="ms">${fmt(tc.paid)} total paid</div></div>
+          <div class="mitem"><div class="ml">PCVR CM</div><div class="mv ${S.cvrTone(cPcvr)}">${fmtPct(cPcvr)}</div><div class="ms">${fmt(fpc)} First Pay · CVR ${fmtPct(cCvr)} (${fmt(tc.paid)})</div></div>
           <div class="mitem"><div class="ml">FP SD / Full / DP</div><div class="mv">${fmt(fc)} <span class="muted" style="font-size:12px">(${fmt(tc.rf)}/${fmt(tc.dp)})</span></div><div class="ms">Full Pay ${fmtPct(tc.paid?tc.rf/tc.paid*100:null,0)}</div></div>
           <div class="mitem"><div class="ml">Revenue</div><div class="mv" style="font-size:16px">${fmtRp(rc)}</div><div class="ms">Revenue Record</div></div>
         </div>
@@ -217,39 +229,49 @@ function render(){
 
   // Tren Bulanan
   const allCenterTrials = data.trials.filter(r => ui.center === 'ALL' || r.c === ui.center);
-  const mRows = availMonths.slice().reverse().map(mo => {
+  const activeMonths = availMonths.filter(mo =>
+    allCenterTrials.some(r => r.m === mo) ||
+    data.firstPays.some(r => r.m === mo && (ui.center === 'ALL' || r.c === ui.center)) ||
+    mo === ui.month
+  );
+  const mRows = activeMonths.slice().reverse().map(mo => {
     const [y, m] = mo.split('-').map(Number);
     const last = new Date(y, m, 0).getDate();
     const f = `${mo}-01`, e = `${mo}-${String(last).padStart(2,'0')}`;
     const tm = aggTrials(allCenterTrials.filter(r => r.m === mo));
     const rm = revIn(f, e, ui.center, false);
+    const fpm = firstPayIn(f, e, ui.center, false);
     const fm = fpsdIn(f, e, ui.center, false);
     const mc = tm.su ? tm.paid/tm.su*100 : null;
+    const mpc = tm.su ? fpm/tm.su*100 : null;
     return {
-      cells:[S.monthLabel(mo), fmt(tm.leads), fmt(tm.su), fmtPct(tm.leads?tm.su/tm.leads*100:null), fmt(tm.dp), fmt(tm.rf), fmt(tm.paid), fmtPct(mc), fmt(fm), fmtRp(rm)],
-      tones:['','','','','','','', S.cvrTone(mc), '', '']
+      cells:[S.monthLabel(mo), fmt(tm.leads), fmt(tm.su), fmtPct(tm.leads?tm.su/tm.leads*100:null), fmt(fpm), fmtPct(mpc), fmt(tm.paid), fmtPct(mc), fmt(fm), fmtRp(rm)],
+      tones:['','','','','', S.cvrTone(mpc), '', S.cvrTone(mc), '', '']
     };
   });
   const tAll = aggTrials(allCenterTrials);
   const rAll = revIn(minDate, maxDate, ui.center, true);
+  const fpAll = firstPayIn(minDate, maxDate, ui.center, true);
   const fAll = fpsdIn(minDate, maxDate, ui.center, true);
   const cAll = tAll.su ? tAll.paid/tAll.su*100 : null;
-  mRows.push({cls:'tot', cells:['TOTAL', fmt(tAll.leads), fmt(tAll.su), fmtPct(tAll.leads?tAll.su/tAll.leads*100:null), fmt(tAll.dp), fmt(tAll.rf), fmt(tAll.paid), fmtPct(cAll), fmt(fAll), fmtRp(rAll)], tones:['','','','','','','', S.cvrTone(cAll), '', '']});
-  html += `<div class="sec-head"><h2>Tren bulanan</h2><span class="src-tag">New Class Trial + Student Database + Revenue Record</span></div>` +
-    S.tbl(['Bulan','Booking','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR','FP SD','Total Revenue'], mRows);
+  const pcAll = tAll.su ? fpAll/tAll.su*100 : null;
+  mRows.push({cls:'tot', cells:['TOTAL', fmt(tAll.leads), fmt(tAll.su), fmtPct(tAll.leads?tAll.su/tAll.leads*100:null), fmt(fpAll), fmtPct(pcAll), fmt(tAll.paid), fmtPct(cAll), fmt(fAll), fmtRp(rAll)], tones:['','','','','', S.cvrTone(pcAll), '', S.cvrTone(cAll), '', '']});
+  html += `<div class="sec-head"><h2>Tren bulanan</h2><span class="src-tag">Des 2026 (Archive) + 2027 (Exboard Swim 2027)</span></div>` +
+    S.tbl(['Bulan','Booking','Show Up','Show Up %','First Pay','PCVR CM','Paid Trial','CVR Trial','FP SD','Total Revenue'], mRows);
 
   // Kotak Transparansi Sumber Data
   html += `<div class="lineage">
-    <h3>Sumber Data &amp; Rumus Penarikan (Exboard Swim)</h3>
+    <h3>Sumber Data &amp; Rumus Penarikan (Exboard Swim 2027)</h3>
     <ul>
-      <li><b>Booking, Confirmed, Show Up, Paid DP, Paid Full, Total Paid, CVR, Age Group, Source Lead</b> → ditarik live dari tab <code>New Class Trial</code> (rentang <code>B ≥ 2026-05-01</code>, dedupe baris identik persis, semua sumber termasuk Reguler/Star/Crosspol/Adaptive). Baris bergeser sejak 18 Des 2026 (kol. F kosong) otomatis digeser +1 kolom untuk Status, Show Up, dan Paid Fee (fallback <code>Paid Amount &lt; Rp1,5 jt = DP</code>). Kolom <code>AE (Source Lead)</code> tidak ikut bergeser.</li>
-      <li><b>Acquisition (FP SD)</b> → ditarik live dari tab <code>Student Database</code> (<code>kol. E = 'Full'</code>, dikelompokkan berdasarkan Center <code>kol. A</code> dan Tanggal Full Payment <code>kol. BZ</code>).</li>
-      <li><b>Total Revenue</b> → ditarik live dari tab <code>Revenue Record</code> (<code>SUM(kol. H)</code>, dikelompokkan berdasarkan Center <code>kol. A</code> dan Tanggal Pembayaran <code>kol. S</code>).</li>
+      <li><b>Booking, Confirmed, Show Up, Paid DP, Paid Full, Total Paid, CVR Trial, Age Group, Source Lead</b> → ditarik live dari tab <code>New Class Trial</code> di <b>Exboard Swim 2027</b> (<code>Date ≥ 2027-01-01</code>, 12 center: <code>KLM, KWC, PML, TMP, BTU, HIB, PLT, PDP, SDJ, MKS, QBG, BDS</code>), plus lookback <code>Des 2026</code> dari <b>Exboard Swim 2026 (Archive)</b>.</li>
+      <li><b>PCVR CM (First Pay)</b> → mengacu rumus tab <code>02B.PCVR CM (First Pay)</code>: pembilang = jumlah <code>Sparks ID</code> unik (<code>kol. C</code>) yang <code>MIN(Tgl Bayar)</code> (<code>kol. S</code>) di <code>Revenue Record</code> (lengkap 2026+2027) jatuh pada periode berjalan (bebas <i>double-count</i> DP→FP &amp; bebas Retention C2+, SUNP rescue lintas bulan masuk) ÷ penyebut <code>Show Up</code> (<code>New Class Trial</code>, Tgl Trial).</li>
+      <li><b>Acquisition (FP SD)</b> → tab <code>Student Database</code> (<code>kol. E = 'Full'</code>, Center <code>kol. A</code>, Tgl Full Payment <code>kol. BZ</code>).</li>
+      <li><b>Total Revenue</b> → tab <code>Revenue Record</code> (<code>SUM(kol. H)</code>, Center <code>kol. A</code>, Tgl Bayar <code>kol. S</code>).</li>
     </ul>
   </div>`;
 
   $('#view').innerHTML = html;
-  $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim</a> (100% live via gviz CSV) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
+  $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim 2027</a> (100% live via gviz CSV) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
 }
 
 async function load(force){
@@ -260,9 +282,9 @@ async function load(force){
     data = await S.loadAll(force);
     const dates = data.trials.map(r => r.d).sort();
     if (dates.length){ minDate = dates[0]; maxDate = dates[dates.length - 1]; }
-    availMonths = [...new Set(data.trials.map(r => r.m))].sort();
+    availMonths = S.MONTHS_WINDOW.slice();
     availWeeks = [...new Set(data.trials.map(r => r.w))].sort();
-    if (!availMonths.includes(ui.month) && availMonths.length) ui.month = availMonths[availMonths.length - 1];
+    if (!availMonths.includes(ui.month)) ui.month = S.DEFAULT_MONTH;
     if (!availWeeks.includes(ui.week) && availWeeks.length) ui.week = availWeeks[availWeeks.length - 1];
     if (ui.day > maxDate) ui.day = maxDate;
     $('#errBox').hidden = true;
@@ -271,7 +293,7 @@ async function load(force){
   } catch(err){
     setStatus('err', 'Gagal menarik');
     $('#errBox').hidden = false;
-    $('#errBox').innerHTML = `<b>Gagal memuat data Exboard Swim.</b> ${esc(err && err.message || '')}`;
+    $('#errBox').innerHTML = S.errHelp(err);
   } finally {
     pulling = false; $('#pullBtn').disabled = false; $('#pullBtn').classList.remove('spin');
   }
