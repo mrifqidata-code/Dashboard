@@ -274,22 +274,27 @@ function render(){
   $('#foot').innerHTML = `<span>Sumber: <a href="${S.EX_URL}" target="_blank" rel="noopener">Exboard Swim 2027</a> (100% live via gviz CSV) · Ditarik ${esc(S.fmtTime(data.pulledAt))}.</span>`;
 }
 
+function applyData(d){
+  data = d;
+  const dates = data.trials.map(r => r.d).sort();
+  if (dates.length){ minDate = dates[0]; maxDate = dates[dates.length - 1]; }
+  availMonths = S.MONTHS_WINDOW.slice();
+  availWeeks = [...new Set(data.trials.map(r => r.w))].sort();
+  if (!availMonths.includes(ui.month)) ui.month = S.DEFAULT_MONTH;
+  if (!availWeeks.includes(ui.week) && availWeeks.length) ui.week = availWeeks[availWeeks.length - 1];
+  if (ui.day > maxDate) ui.day = maxDate;
+  $('#errBox').hidden = true;
+  setStatus('ok', 'Tersinkron · ' + S.fmtTime(data.pulledAt));
+  render();
+}
+
 async function load(force){
   if (pulling) return;
   pulling = true; $('#pullBtn').disabled = true; $('#pullBtn').classList.add('spin');
   setStatus('busy', 'Menarik data…');
   try {
-    data = await S.loadAll(force);
-    const dates = data.trials.map(r => r.d).sort();
-    if (dates.length){ minDate = dates[0]; maxDate = dates[dates.length - 1]; }
-    availMonths = S.MONTHS_WINDOW.slice();
-    availWeeks = [...new Set(data.trials.map(r => r.w))].sort();
-    if (!availMonths.includes(ui.month)) ui.month = S.DEFAULT_MONTH;
-    if (!availWeeks.includes(ui.week) && availWeeks.length) ui.week = availWeeks[availWeeks.length - 1];
-    if (ui.day > maxDate) ui.day = maxDate;
-    $('#errBox').hidden = true;
-    setStatus('ok', 'Tersinkron · ' + S.fmtTime(data.pulledAt));
-    render();
+    const d = await S.loadAll(force, fresh => applyData(fresh));
+    applyData(d);
   } catch(err){
     setStatus('err', 'Gagal menarik');
     $('#errBox').hidden = false;

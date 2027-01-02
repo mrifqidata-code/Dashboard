@@ -270,34 +270,41 @@ function parseTrials(text, minD, maxD){
   return out;
 }
 
-// Revenue Record (A=Center, C=Sparks ID, S=Tgl Bayar, H=Amount, J=SA) — lengkap 2026+2027.
-// Sekaligus menghitung First Pay per Sparks ID unik (MIN(Tgl Bayar)) untuk PCVR CM!
-function parseRevenueAndFirstPay(text){
+// Revenue Record (>= 2026-12-01): A=Center, S=Tgl Bayar, H=Amount, J=SA
+function parseRevs(text){
   const rows = parseCSV(text);
   const revs = [];
-  const firstBySid = new Map(); // sid -> {sid, c, d}
   for (let i = 1; i < rows.length; i++){
     const r = rows[i];
-    if (!r || r.length < 4) continue;
+    if (!r || r.length < 3) continue;
+    const c = T(r[0]).toUpperCase();
+    const d = toIso(r[1]);
+    const amt = num(r[2]);
+    const sa = T(r[3]);
+    if (!d || d < MIN_DATE || !CENTERS.includes(c) || !amt) continue;
+    revs.push({ c, d, m: d.slice(0, 7), w: isoWeekOf(d), amt, sa });
+  }
+  return revs;
+}
+
+// PCVR CM First Pay: hasil query `select A, C, min(S) where S is not null and H > 0 group by A, C`
+// Dedupe global per Sparks ID unik agar bebas double-count DP->FP & bebas Retention C2+.
+function parseFirstPays(text){
+  const rows = parseCSV(text);
+  const firstBySid = new Map();
+  for (let i = 1; i < rows.length; i++){
+    const r = rows[i];
+    if (!r || r.length < 3) continue;
     const c = T(r[0]).toUpperCase();
     const sid = T(r[1]).toUpperCase();
     const d = toIso(r[2]);
-    const amt = num(r[3]);
-    const sa = T(r[4]);
-    if (!d) continue;
-    if (CENTERS.includes(c) && amt && d >= MIN_DATE){
-      revs.push({ c, d, m: d.slice(0, 7), w: isoWeekOf(d), amt, sa });
-    }
-    // PCVR CM: MIN(Tgl Bayar) across ALL 2026+2027 rows per Sparks ID unik
-    if (sid && CENTERS.includes(c) && amt > 0){
-      const prev = firstBySid.get(sid);
-      if (!prev || d < prev.d){
-        firstBySid.set(sid, { sid, c, d, m: d.slice(0, 7), w: isoWeekOf(d) });
-      }
+    if (!sid || !d || !CENTERS.includes(c)) continue;
+    const prev = firstBySid.get(sid);
+    if (!prev || d < prev.d){
+      firstBySid.set(sid, { sid, c, d, m: d.slice(0, 7), w: isoWeekOf(d) });
     }
   }
-  const firstPays = [...firstBySid.values()].filter(x => x.d >= MIN_DATE);
-  return { revs, firstPays };
+  return [...firstBySid.values()].filter(x => x.d >= MIN_DATE);
 }
 
 function parseFpSd(text){
@@ -338,35 +345,108 @@ function parseUtil(text){
   return out;
 }
 
+const DATA_CACHE_KEY = 'swimV2.data.v3';
+const DEC26_CACHE_KEY = 'swimV2.dec2026.v1';
+const UTIL_CACHE_KEY = 'swimV2.util.v1';
+const STALE_MS = 3 * 60 * 1000;
+const NCT_COLS = 'A, B, D, E, F, G, I, J, K, L, N, O, P, Q, AE';
+
 let memCache = null;
-async function loadAll(force){
-  if (!force && memCache && (Date.now() - memCache.pulledAt < 5 * 60 * 1000)) return memCache;
-  // Tarik 2027 live dari Exboard Swim 2027, plus Dec 2026 lookback dari Exboard 2026 Archive
-  const [tr2027Csv, revCsv, sdCsv, trDec2026Csv] = await Promise.all([
-    gvizCsv('New Class Trial', `select * where B >= date '2027-01-01'`),
-    gvizCsv('Revenue Record', `select A, C, S, H, J where S is not null`),
-    gvizCsv('Student Database', `select A, CA, BZ where E = 'Full'`),
-    gvizCsvFrom(EX_ARCHIVE_ID, 'New Class Trial', `select * where B >= date '2026-12-01' and B <= date '2026-12-31'`).catch(() => '')
+let dec26Loading = false;
+
+function getCachedData(){
+  if (memCache) return memCache;
+  const saved = lsGet(DATA_CACHE_KEY);
+  if (saved && Array.isArray(saved.trials) && Array.isArray(saved.revs)){
+    memCache = saved;
+    return memCache;
+  }
+  return null;
+}
+
+function saveCachedData(d){
+  memCache = d;
+  lsSet(DATA_CACHE_KEY, d);
+}
+
+// Dec 2026 adalah histori terkunci: ditarik di background tanpa memblokir 2027, lalu dicache permanen.
+function ensureDec2026(onUpdate){
+  const cachedDec = lsGet(DEC26_CACHE_KEY);
+  if (Array.isArray(cachedDec) && cachedDec.length) return;
+  if (dec26Loading) return;
+  dec26Loading = true;
+  gvizCsvFrom(EX_ARCHIVE_ID, 'New Class Trial', `select ${NCT_COLS} where B >= date '2026-12-01' and B <= date '2026-12-31'`)
+    .then(csv => {
+      const decRows = parseTrials(csv, '2026-12-01', '2026-12-31');
+      if (decRows.length){
+        lsSet(DEC26_CACHE_KEY, decRows);
+        if (memCache){
+          const only2027 = memCache.trials.filter(r => r.d >= '2027-01-01');
+          const merged = Object.assign({}, memCache, { trials: decRows.concat(only2027) });
+          saveCachedData(merged);
+          if (typeof onUpdate === 'function') onUpdate(merged);
+        }
+      }
+    })
+    .catch(() => {})
+    .finally(() => { dec26Loading = false; });
+}
+
+async function fetchLiveAll(onUpdate){
+  const [tr2027Csv, revCsv, fpCsv, sdCsv] = await Promise.all([
+    gvizCsv('New Class Trial', `select ${NCT_COLS} where B >= date '2027-01-01'`),
+    gvizCsv('Revenue Record', `select A, S, H, J where S >= date '2026-12-01'`),
+    gvizCsv('Revenue Record', `select A, C, min(S) where S is not null and H > 0 group by A, C`),
+    gvizCsv('Student Database', `select A, CA, BZ where E = 'Full' and BZ >= date '2026-12-01'`)
   ]);
   const trials2027 = parseTrials(tr2027Csv, '2027-01-01', null);
-  const trialsDec2026 = trDec2026Csv ? parseTrials(trDec2026Csv, '2026-12-01', '2026-12-31') : [];
-  const { revs, firstPays } = parseRevenueAndFirstPay(revCsv);
-  memCache = {
-    trials: trialsDec2026.concat(trials2027),
-    revs,
-    firstPays,
+  const decRows = lsGet(DEC26_CACHE_KEY);
+  const trials = (Array.isArray(decRows) && decRows.length) ? decRows.concat(trials2027) : trials2027;
+  const fresh = {
+    trials,
+    revs: parseRevs(revCsv),
+    firstPays: parseFirstPays(fpCsv),
     fpsd: parseFpSd(sdCsv),
     pulledAt: Date.now()
   };
-  return memCache;
+  saveCachedData(fresh);
+  ensureDec2026(onUpdate);
+  return fresh;
+}
+
+async function loadAll(force, onUpdate){
+  const cached = getCachedData();
+  if (!force && cached){
+    const isStale = (Date.now() - (cached.pulledAt || 0)) > STALE_MS;
+    if (isStale && typeof onUpdate === 'function'){
+      fetchLiveAll(onUpdate).then(fresh => onUpdate(fresh)).catch(() => {});
+    } else {
+      ensureDec2026(onUpdate);
+    }
+    return cached;
+  }
+  return fetchLiveAll(onUpdate);
 }
 
 let utilCache = null;
-async function loadUtil(force){
-  if (!force && utilCache && (Date.now() - utilCache.pulledAt < 5 * 60 * 1000)) return utilCache;
-  const csv = await gvizCsv('Reguler Class Availability', 'select A, B, C, D, F, G, M, N where A is not null');
-  utilCache = { rows: parseUtil(csv), pulledAt: Date.now() };
-  return utilCache;
+async function loadUtil(force, onUpdate){
+  if (!utilCache){
+    const saved = lsGet(UTIL_CACHE_KEY);
+    if (saved && Array.isArray(saved.rows)) utilCache = saved;
+  }
+  const fetchLiveUtil = async () => {
+    const csv = await gvizCsv('Reguler Class Availability', 'select A, B, C, D, F, G, M, N where A is not null');
+    utilCache = { rows: parseUtil(csv), pulledAt: Date.now() };
+    lsSet(UTIL_CACHE_KEY, utilCache);
+    return utilCache;
+  };
+  if (!force && utilCache){
+    if ((Date.now() - (utilCache.pulledAt || 0)) > STALE_MS && typeof onUpdate === 'function'){
+      fetchLiveUtil().then(fresh => onUpdate(fresh)).catch(() => {});
+    }
+    return utilCache;
+  }
+  return fetchLiveUtil();
 }
 
 /* ---------- Navigasi & Komponen UI ---------- */
