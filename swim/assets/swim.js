@@ -24,6 +24,8 @@ const CCOLOR = {
 };
 const AGES = ['Baby', 'Tiny', 'Little', 'Kids', 'Star', 'Adaptive', 'Lainnya'];
 
+const T = s => String(s==null ? '' : s).replace(/\s+/g, ' ').trim();
+
 // Alias SA resmi 2027:
 // Gabungkan: Siska+Chika, Fany+Fani, Reza+Rezy, Keshya+Keysha, Annisfiah+Annisfiyah, Rubi+Ruby.
 // JANGAN gabungkan: Dhika != Dhita, Fertika != Tika, Riska != Rizky.
@@ -76,7 +78,6 @@ function matchSA(name, center){
 /* ---------- Utilitas dasar ---------- */
 const ROOT = new URL('../', document.currentScript.src).href;
 const esc = s => String(s==null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const T = s => String(s==null ? '' : s).replace(/\s+/g, ' ').trim();
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
 const pad2 = n => String(n).padStart(2, '0');
