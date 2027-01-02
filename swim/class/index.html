@@ -68,7 +68,8 @@ S.mountShell('class', 'Class · Sparks Swim', '12 Center · Reguler · Star · A
 
 const CLASSES = ['Reguler', 'Star', 'Adaptive'];
 const UI_KEY = 'swimV2.classUi.v2';
-let ui = Object.assign({mode:'month', center:'ALL', cls:'Reguler', age:'ALL', tm:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.DEFAULT_MONTH}, S.lsGet(UI_KEY) || {});
+let ui = Object.assign({mode:'month', center:'ALL', cls:'Reguler', age:'ALL', tms:[], day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.DEFAULT_MONTH}, S.lsGet(UI_KEY) || {});
+if (!Array.isArray(ui.tms)) ui.tms = (ui.tm && ui.tm !== 'ALL') ? [ui.tm] : [];
 if (!CLASSES.includes(ui.cls)) ui.cls = 'Reguler';
 let data = null, pulling = false;
 let availMonths = S.MONTHS_WINDOW.slice(), availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
@@ -160,27 +161,30 @@ function render(){
 
   const inClassAge = inClass.filter(r => ui.age === 'ALL' || r.age === ui.age);
 
-  // Filter jam sesi (kolom C Time di New Class Trial)
+  // Filter jam sesi multi-select (kolom C Time di New Class Trial); [] = Semua jam
   const tmKey = r => r.tm || '(Kosong)';
   const tmCounts = new Map();
   for (const r of inClassAge){ const k = tmKey(r); tmCounts.set(k, (tmCounts.get(k) || 0) + 1); }
   const timeList = [...tmCounts.keys()].sort((a, b) => (a === '(Kosong)') - (b === '(Kosong)') || a.localeCompare(b));
-  if (ui.tm !== 'ALL' && !timeList.includes(ui.tm)) ui.tm = 'ALL';
+  ui.tms = ui.tms.filter(t => timeList.includes(t));
+  const isAllTm = ui.tms.length === 0;
+  const tmMatch = r => isAllTm || ui.tms.includes(tmKey(r));
 
   const timeTabsEl = $('#timeTabs');
   if (timeList.length){
     timeTabsEl.hidden = false;
     timeTabsEl.innerHTML = `<span class="tlabel">Jam</span>` +
-      [`<button type="button" data-tm="ALL" aria-pressed="${ui.tm === 'ALL'}">Semua jam<span class="cnt">${fmt(inClassAge.length)}</span></button>`]
-      .concat(timeList.map(t => `<button type="button" data-tm="${esc(t)}" aria-pressed="${ui.tm === t}">${esc(t)}<span class="cnt">${fmt(tmCounts.get(t))}</span></button>`))
+      [`<button type="button" data-tm="ALL" aria-pressed="${isAllTm}">Semua jam<span class="cnt">${fmt(inClassAge.length)}</span></button>`]
+      .concat(timeList.map(t => `<button type="button" data-tm="${esc(t)}" aria-pressed="${!isAllTm && ui.tms.includes(t)}">${esc(t)}<span class="cnt">${fmt(tmCounts.get(t))}</span></button>`))
       .join('');
   } else {
     timeTabsEl.hidden = true;
     timeTabsEl.innerHTML = '';
   }
 
-  const inScope = inClassAge.filter(r => ui.tm === 'ALL' || tmKey(r) === ui.tm);
-  const scopeLabel = [ui.cls, ui.age === 'ALL' ? '' : ui.age, ui.tm === 'ALL' ? '' : 'Jam ' + ui.tm, ui.center === 'ALL' ? 'Semua center' : ui.center].filter(Boolean).join(' · ');
+  const inScope = inClassAge.filter(tmMatch);
+  const tmLabel = isAllTm ? '' : (ui.tms.length <= 3 ? 'Jam ' + ui.tms.join(', ') : `${ui.tms.length} jam`);
+  const scopeLabel = [ui.cls, ui.age === 'ALL' ? '' : ui.age, tmLabel, ui.center === 'ALL' ? 'Semua center' : ui.center].filter(Boolean).join(' · ');
   $('#sub').textContent = `${pLabel} · ${scopeLabel}`;
 
   if (!inScope.length){
@@ -227,7 +231,7 @@ function render(){
 
   // Per Center
   if (ui.center === 'ALL'){
-    const inPeriodClassAge = inPeriod.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && (ui.tm === 'ALL' || tmKey(r) === ui.tm));
+    const inPeriodClassAge = inPeriod.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && tmMatch(r));
     const cRows = S.CENTERS.map(c => {
       const tc = agg(inPeriodClassAge.filter(r => r.c === c));
       const cCvr = tc.su ? tc.paid/tc.su*100 : null;
@@ -239,9 +243,10 @@ function render(){
       S.tbl(['Center','Booking','Confirmed','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], cRows);
   }
 
-  // Per Jam Sesi (saat Semua jam)
-  if (ui.tm === 'ALL' && timeList.length){
-    const tRows = timeList.map(tm => {
+  // Per Jam Sesi (saat Semua jam atau memilih lebih dari 1 jam)
+  const shownTimes = isAllTm ? timeList : ui.tms;
+  if (shownTimes.length > 1 || (isAllTm && shownTimes.length === 1)){
+    const tRows = shownTimes.map(tm => {
       const tt = agg(inClassAge.filter(r => tmKey(r) === tm));
       const c = tt.su ? tt.paid/tt.su*100 : null;
       return {cells:[esc(tm), fmt(tt.leads), fmt(tt.cf), fmt(tt.su), fmtPct(tt.leads?tt.su/tt.leads*100:null), fmt(tt.dp), fmt(tt.rf), fmt(tt.paid), fmtPct(c)], tones:['','','','','','','','', S.cvrTone(c)]};
@@ -281,7 +286,7 @@ function render(){
   }
 
   // Tren Bulanan untuk class + age group + jam + center terpilih
-  const trendPool = data.trials.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && (ui.tm === 'ALL' || tmKey(r) === ui.tm) && (ui.center === 'ALL' || r.c === ui.center));
+  const trendPool = data.trials.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && tmMatch(r) && (ui.center === 'ALL' || r.c === ui.center));
   const activeMonths = availMonths.filter(mo => trendPool.some(r => r.m === mo) || mo === ui.month);
   const mRows = activeMonths.slice().reverse().map(mo => {
     const tm = agg(trendPool.filter(r => r.m === mo));
@@ -342,15 +347,24 @@ async function load(force){
 
 $('#clsTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-cls]'); if (!b) return;
-  ui.cls = b.dataset.cls; ui.age = 'ALL'; ui.tm = 'ALL'; saveUi(); render();
+  ui.cls = b.dataset.cls; ui.age = 'ALL'; ui.tms = []; saveUi(); render();
 });
 $('#ageTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-age]'); if (!b) return;
-  ui.age = b.dataset.age; ui.tm = 'ALL'; saveUi(); render();
+  ui.age = b.dataset.age; ui.tms = []; saveUi(); render();
 });
 $('#timeTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-tm]'); if (!b) return;
-  ui.tm = b.dataset.tm; saveUi(); render();
+  const v = b.dataset.tm;
+  if (v === 'ALL'){
+    ui.tms = [];
+  } else {
+    const idx = ui.tms.indexOf(v);
+    if (idx >= 0) ui.tms.splice(idx, 1);
+    else ui.tms.push(v);
+    ui.tms.sort((a, b) => (a === '(Kosong)') - (b === '(Kosong)') || a.localeCompare(b));
+  }
+  saveUi(); render();
 });
 $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; ui.mode = b.dataset.m; saveUi(); render(); });
 $('#dSel').addEventListener('change', e => { if (e.target.value){ ui.day = e.target.value; saveUi(); render(); } });
