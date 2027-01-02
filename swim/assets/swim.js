@@ -222,12 +222,23 @@ function feeKind(v){
   return '';
 }
 
+function toTime(s){
+  s = T(s); if (!s) return '';
+  const m = /(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(am|pm)?/i.exec(s);
+  if (!m) return s;
+  let h = Number(m[1]), mi = Number(m[2]);
+  const ap = (m[3] || '').toLowerCase();
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  return `${pad2(h)}:${pad2(mi)}`;
+}
+
 function parseTrials(text, minD, maxD){
   const rows = parseCSV(text);
   const head = (rows[0] || []).map(h => T(h).toLowerCase());
   const col = (...names) => { for (const n of names){ const j = head.indexOf(n); if (j >= 0) return j; } return -1; };
   const ix = {
-    c: col('center'), d: col('date','tanggal'), cl: col('class'), a: col('age group'),
+    c: col('center'), d: col('date','tanggal'), tm: col('time','jam'), cl: col('class'), a: col('age group'),
     ph: col('phone no'), pa: col('parents name'), ka: col('kids age'),
     sa: col('* sa'), st: col('status'), su: col('* show up'),
     fee: col('* type of paid fee'), amt: col('paid amount'), sl: col('source lead')
@@ -257,8 +268,9 @@ function parseTrials(text, minD, maxD){
     const cls = cells[ix.cl] || '';
     const age = sh ? ageFromClass(cls, at(ix.ka)) : ageName(cells[ix.a]);
     const sl = ix.sl >= 0 ? (cells[ix.sl] || '(Kosong)') : '(Kosong)';
+    const tm = ix.tm >= 0 ? toTime(cells[ix.tm]) : '';
     out.push({
-      d, m: d.slice(0, 7), w: isoWeekOf(d), c, cls: classType(cls), age, sl,
+      d, m: d.slice(0, 7), w: isoWeekOf(d), c, tm, cls: classType(cls), age, sl,
       sa: at(ix.sa),
       cf: at(ix.st).toLowerCase() === 'confirmed' ? 1 : 0,
       su: isSU ? 1 : 0,
@@ -346,11 +358,11 @@ function parseUtil(text){
   return out;
 }
 
-const DATA_CACHE_KEY = 'swimV2.data.v3';
-const DEC26_CACHE_KEY = 'swimV2.dec2026.v1';
+const DATA_CACHE_KEY = 'swimV2.data.v4';
+const DEC26_CACHE_KEY = 'swimV2.dec2026.v2';
 const UTIL_CACHE_KEY = 'swimV2.util.v1';
 const STALE_MS = 3 * 60 * 1000;
-const NCT_COLS = 'A, B, D, E, F, G, I, J, K, L, N, O, P, Q, AE';
+const NCT_COLS = 'A, B, C, D, E, F, G, I, J, K, L, N, O, P, Q, AE';
 
 let memCache = null;
 let dec26Loading = false;

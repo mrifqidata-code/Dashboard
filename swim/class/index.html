@@ -14,11 +14,14 @@
 .cls-tabs button{border:0;background:transparent;padding:7px 16px;border-radius:9px;font-weight:700;font-size:13.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
 .cls-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .cls-tabs button .cnt{font-size:11.5px;font-weight:600;color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums}
-.age-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:14px;padding:1px}
+.age-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px;padding:1px;align-items:center}
 .age-tabs::-webkit-scrollbar{display:none}
 .age-tabs button{border:1px solid var(--border-2);background:var(--surface);border-radius:999px;padding:5px 13px;font-weight:650;font-size:12.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap;flex:none}
 .age-tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .age-tabs button .cnt{font-size:11px;opacity:.78;margin-left:5px;font-variant-numeric:tabular-nums}
+.time-tabs{margin-bottom:14px}
+.time-tabs .tlabel{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:2px;flex:none}
+.time-tabs button{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -49,6 +52,7 @@
     <button type="button" data-cls="Adaptive" aria-pressed="false">Adaptive</button>
   </div>
   <div class="age-tabs" id="ageTabs" role="group" aria-label="Sub-tab age group"></div>
+  <div class="age-tabs time-tabs" id="timeTabs" role="group" aria-label="Filter jam sesi" hidden></div>
   <div class="notice err" id="errBox" hidden></div>
   <div id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
   <div class="foot" id="foot"></div>
@@ -64,7 +68,7 @@ S.mountShell('class', 'Class · Sparks Swim', '12 Center · Reguler · Star · A
 
 const CLASSES = ['Reguler', 'Star', 'Adaptive'];
 const UI_KEY = 'swimV2.classUi.v2';
-let ui = Object.assign({mode:'month', center:'ALL', cls:'Reguler', age:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.DEFAULT_MONTH}, S.lsGet(UI_KEY) || {});
+let ui = Object.assign({mode:'month', center:'ALL', cls:'Reguler', age:'ALL', tm:'ALL', day:S.TODAY, week:S.isoWeekOf(S.TODAY), month:S.DEFAULT_MONTH}, S.lsGet(UI_KEY) || {});
 if (!CLASSES.includes(ui.cls)) ui.cls = 'Reguler';
 let data = null, pulling = false;
 let availMonths = S.MONTHS_WINDOW.slice(), availWeeks = [], minDate = S.MIN_DATE, maxDate = S.TODAY;
@@ -154,8 +158,29 @@ function render(){
     ageTabsEl.innerHTML = '';
   }
 
-  const inScope = inClass.filter(r => ui.age === 'ALL' || r.age === ui.age);
-  const scopeLabel = [ui.cls, ui.age === 'ALL' ? '' : ui.age, ui.center === 'ALL' ? 'Semua center' : ui.center].filter(Boolean).join(' · ');
+  const inClassAge = inClass.filter(r => ui.age === 'ALL' || r.age === ui.age);
+
+  // Filter jam sesi (kolom C Time di New Class Trial)
+  const tmKey = r => r.tm || '(Kosong)';
+  const tmCounts = new Map();
+  for (const r of inClassAge){ const k = tmKey(r); tmCounts.set(k, (tmCounts.get(k) || 0) + 1); }
+  const timeList = [...tmCounts.keys()].sort((a, b) => (a === '(Kosong)') - (b === '(Kosong)') || a.localeCompare(b));
+  if (ui.tm !== 'ALL' && !timeList.includes(ui.tm)) ui.tm = 'ALL';
+
+  const timeTabsEl = $('#timeTabs');
+  if (timeList.length){
+    timeTabsEl.hidden = false;
+    timeTabsEl.innerHTML = `<span class="tlabel">Jam</span>` +
+      [`<button type="button" data-tm="ALL" aria-pressed="${ui.tm === 'ALL'}">Semua jam<span class="cnt">${fmt(inClassAge.length)}</span></button>`]
+      .concat(timeList.map(t => `<button type="button" data-tm="${esc(t)}" aria-pressed="${ui.tm === t}">${esc(t)}<span class="cnt">${fmt(tmCounts.get(t))}</span></button>`))
+      .join('');
+  } else {
+    timeTabsEl.hidden = true;
+    timeTabsEl.innerHTML = '';
+  }
+
+  const inScope = inClassAge.filter(r => ui.tm === 'ALL' || tmKey(r) === ui.tm);
+  const scopeLabel = [ui.cls, ui.age === 'ALL' ? '' : ui.age, ui.tm === 'ALL' ? '' : 'Jam ' + ui.tm, ui.center === 'ALL' ? 'Semua center' : ui.center].filter(Boolean).join(' · ');
   $('#sub').textContent = `${pLabel} · ${scopeLabel}`;
 
   if (!inScope.length){
@@ -202,7 +227,7 @@ function render(){
 
   // Per Center
   if (ui.center === 'ALL'){
-    const inPeriodClassAge = inPeriod.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age));
+    const inPeriodClassAge = inPeriod.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && (ui.tm === 'ALL' || tmKey(r) === ui.tm));
     const cRows = S.CENTERS.map(c => {
       const tc = agg(inPeriodClassAge.filter(r => r.c === c));
       const cCvr = tc.su ? tc.paid/tc.su*100 : null;
@@ -210,8 +235,20 @@ function render(){
       return {cells:[badge, fmt(tc.leads), fmt(tc.cf), fmt(tc.su), fmtPct(tc.leads?tc.su/tc.leads*100:null), fmt(tc.dp), fmt(tc.rf), fmt(tc.paid), fmtPct(cCvr)], tones:['','','','','','','','', S.cvrTone(cCvr)]};
     });
     cRows.push({cls:'tot', cells:['TOTAL', fmt(t.leads), fmt(t.cf), fmt(t.su), fmtPct(suPct), fmt(t.dp), fmt(t.rf), fmt(t.paid), fmtPct(cvr)], tones:['','','','','','','','', S.cvrTone(cvr)]});
-    html += `<div class="sec-head"><h2>Per center</h2><span class="src-tag">New Class Trial · ${esc(ui.cls)}${ui.age==='ALL'?'':' · '+esc(ui.age)}</span></div>` +
+    html += `<div class="sec-head"><h2>Per center</h2><span class="src-tag">New Class Trial · ${esc(scopeLabel)}</span></div>` +
       S.tbl(['Center','Booking','Confirmed','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], cRows);
+  }
+
+  // Per Jam Sesi (saat Semua jam)
+  if (ui.tm === 'ALL' && timeList.length){
+    const tRows = timeList.map(tm => {
+      const tt = agg(inClassAge.filter(r => tmKey(r) === tm));
+      const c = tt.su ? tt.paid/tt.su*100 : null;
+      return {cells:[esc(tm), fmt(tt.leads), fmt(tt.cf), fmt(tt.su), fmtPct(tt.leads?tt.su/tt.leads*100:null), fmt(tt.dp), fmt(tt.rf), fmt(tt.paid), fmtPct(c)], tones:['','','','','','','','', S.cvrTone(c)]};
+    });
+    tRows.push({cls:'tot', cells:['TOTAL', fmt(t.leads), fmt(t.cf), fmt(t.su), fmtPct(suPct), fmt(t.dp), fmt(t.rf), fmt(t.paid), fmtPct(cvr)], tones:['','','','','','','','', S.cvrTone(cvr)]});
+    html += `<div class="sec-head"><h2>Per sesi (Jam)</h2><span class="src-tag">New Class Trial · kol. C (Time)</span></div>` +
+      S.tbl(['Jam Sesi','Booking','Confirmed','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], tRows);
   }
 
   // Detail Per Age Group (saat Semua umur)
@@ -243,8 +280,8 @@ function render(){
       S.tbl(['Source Lead','Booking','Show Up','Show Up %','Paid DP','Paid Full','Total Paid','CVR'], sRows);
   }
 
-  // Tren Bulanan untuk class + age group + center terpilih
-  const trendPool = data.trials.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && (ui.center === 'ALL' || r.c === ui.center));
+  // Tren Bulanan untuk class + age group + jam + center terpilih
+  const trendPool = data.trials.filter(r => r.cls === ui.cls && (ui.age === 'ALL' || r.age === ui.age) && (ui.tm === 'ALL' || tmKey(r) === ui.tm) && (ui.center === 'ALL' || r.c === ui.center));
   const activeMonths = availMonths.filter(mo => trendPool.some(r => r.m === mo) || mo === ui.month);
   const mRows = activeMonths.slice().reverse().map(mo => {
     const tm = agg(trendPool.filter(r => r.m === mo));
@@ -305,11 +342,15 @@ async function load(force){
 
 $('#clsTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-cls]'); if (!b) return;
-  ui.cls = b.dataset.cls; ui.age = 'ALL'; saveUi(); render();
+  ui.cls = b.dataset.cls; ui.age = 'ALL'; ui.tm = 'ALL'; saveUi(); render();
 });
 $('#ageTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-age]'); if (!b) return;
-  ui.age = b.dataset.age; saveUi(); render();
+  ui.age = b.dataset.age; ui.tm = 'ALL'; saveUi(); render();
+});
+$('#timeTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tm]'); if (!b) return;
+  ui.tm = b.dataset.tm; saveUi(); render();
 });
 $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; ui.mode = b.dataset.m; saveUi(); render(); });
 $('#dSel').addEventListener('change', e => { if (e.target.value){ ui.day = e.target.value; saveUi(); render(); } });
