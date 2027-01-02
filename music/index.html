@@ -8,7 +8,7 @@
 (function(){
   var last = null;
   try { last = localStorage.getItem('musicApp.last'); } catch(e){}
-  if (!/^(acquisition|sa)\/$/.test(last || '')) last = 'acquisition/';
+  if (!/^(acquisition|utilisasi|sa)\/$/.test(last || '')) last = 'acquisition/';
   location.replace(last);
 })();
 </script>
@@ -23,6 +23,7 @@
     <p class="muted" style="font-size:13px;margin:0 0 14px">PLU · PPN · SDJ</p>
     <div style="display:flex;gap:8px;justify-content:center">
       <a class="btn" href="acquisition/" style="text-decoration:none">Acquisition</a>
+      <a class="btn" href="utilisasi/" style="text-decoration:none">Utilisasi</a>
       <a class="btn" href="sa/" style="text-decoration:none">EC</a>
     </div>
   </div>

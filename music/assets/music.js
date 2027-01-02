@@ -263,6 +263,110 @@ function parseStudents(text){
   return out;
 }
 
+/* ---------- Class Utilization Parser (Student Database Schedule 1 & 2) ---------- */
+const MUSIC_ROOMS_PRIVATE = ['P1','P2','P3','P4','P5','P6','P7','P8','P9','P10'];
+const MUSIC_ROOMS_GROUP = ['G1','G2'];
+const MUSIC_ROOMS = MUSIC_ROOMS_PRIVATE.concat(MUSIC_ROOMS_GROUP);
+const GROUP_CAP_PER_SLOT = 6;      // kapasitas kursi per slot ruangan Group (G1/G2)
+const SLOTS_PER_DAY = 14;          // 14 slot 30-menit operasional/hari (exclude lunch break 12:00-13:00)
+const TEACHER_WEEKLY_CAP = 60;     // kapasitas mengajar efektif per guru/minggu (5 hari x 12 slot)
+
+const DAY_MAP = {
+  mon:'Senin', monday:'Senin', senin:'Senin',
+  tue:'Selasa', tues:'Selasa', tuesday:'Selasa', selasa:'Selasa',
+  wed:'Rabu', wednesday:'Rabu', rabu:'Rabu',
+  thu:'Kamis', thur:'Kamis', thurs:'Kamis', thursday:'Kamis', kamis:'Kamis',
+  fri:'Jumat', friday:'Jumat', jumat:'Jumat',
+  sat:'Sabtu', saturday:'Sabtu', sabtu:'Sabtu',
+  sun:'Minggu', sunday:'Minggu', minggu:'Minggu'
+};
+const DAYS_ORDER = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+
+function normDay(s){
+  const k = T(s).toLowerCase().replace(/[^a-z]/g, '');
+  return DAY_MAP[k] || DAY_MAP[k.slice(0,3)] || '';
+}
+function normTime(s){
+  s = T(s); if (!s) return '';
+  const m = /(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(am|pm)?/i.exec(s);
+  if (!m) return '';
+  let h = Number(m[1]), mi = Number(m[2]);
+  const ap = (m[3] || '').toLowerCase();
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  return `${pad2(h)}:${pad2(mi)}`;
+}
+function addMins(tm, mins){
+  const [h, m] = tm.split(':').map(Number);
+  const tot = h * 60 + m + mins;
+  return `${pad2(Math.floor(tot / 60) % 24)}:${pad2(tot % 60)}`;
+}
+function normRoom(s){
+  const t = T(s).toUpperCase().replace(/\s+/g, '');
+  const m = /^([PG])0?(\d{1,2})$/.exec(t);
+  return m ? (m[1] + Number(m[2])) : t;
+}
+function normFormat(cls, room, inst){
+  const c = T(cls).toLowerCase(), i = T(inst).toLowerCase();
+  if (/group/.test(c) || /^G\d/.test(room) || /\bme\s*[345]\b/.test(i)) return 'Group';
+  return 'Private';
+}
+function parseScheduleRows(text){
+  const rows = parseCSV(text);
+  // tq: select C, D, O, AC, AE, AF, AG, AH, AI, AL, AN, AO, AP where C is not null
+  const out = [];
+  for (let i = 1; i < rows.length; i++){
+    const r = rows[i];
+    if (!r || r.length < 9) continue;
+    const sid = T(r[0]);
+    const c = extractCenter(sid);
+    if (!c) continue;
+    const status = T(r[1]);
+    if (!status || /drop|cancel|refund|graduat|non.?aktif|inactive/i.test(status)) continue;
+    const prod = T(r[2]);
+    const durSlots = /60\s*min/i.test(prod) ? 2 : 1;
+
+    const pushSlot = (instRaw, clsRaw, dayRaw, timeRaw, roomRaw, teacherRaw, seq) => {
+      const day = normDay(dayRaw);
+      const tm = normTime(timeRaw);
+      if (!day && !tm && !T(roomRaw) && !T(teacherRaw)) return;
+      const room = normRoom(roomRaw);
+      const inst = T(instRaw) || 'Lainnya';
+      const format = normFormat(clsRaw, room, inst);
+      const teacher = T(teacherRaw) || '(Belum di-assign)';
+      const isWeekend = (day === 'Sabtu' || day === 'Minggu');
+      for (let s = 0; s < durSlots; s++){
+        out.push({
+          sid, c, status, inst, format, day: day || '(Kosong)', isWeekend,
+          tm: tm ? (s === 0 ? tm : addMins(tm, 30 * s)) : '(Kosong)',
+          room: room || '(Kosong)', teacher, seq, isExt: s > 0
+        });
+      }
+    };
+    pushSlot(r[3], r[4], r[5], r[6], r[7], r[8], 1);
+    if (r.length >= 13 && (T(r[9]) || T(r[11]) || T(r[12]))){
+      pushSlot(r[9], r[10], r[11], r[12], '', '', 2);
+    }
+  }
+  return out;
+}
+
+const UTIL_CACHE_KEY = 'musicApp.util.v1';
+async function loadUtil(force){
+  const cached = lsGet(UTIL_CACHE_KEY);
+  if (!force && cached && Array.isArray(cached.slots) && (Date.now() - cached.pulledAt < 5 * 60 * 1000)){
+    return cached;
+  }
+  const res = await fetchSheet('Student Database', 'snapshot-students.csv', 'select C, D, O, AC, AE, AF, AG, AH, AI, AL, AN, AO, AP where C is not null');
+  const data = {
+    slots: parseScheduleRows(res.text),
+    source: res.source,
+    pulledAt: Date.now()
+  };
+  lsSet(UTIL_CACHE_KEY, data);
+  return data;
+}
+
 const CACHE_KEY = 'musicApp.data.v2';
 async function loadAll(force){
   const cached = lsGet(CACHE_KEY);
@@ -286,10 +390,12 @@ async function loadAll(force){
 /* ---------- Navigasi & Komponen UI ---------- */
 const ICON_MUSIC = '<svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 const ICON_ACQ = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
+const ICON_UTIL = '<svg viewBox="0 0 24 24"><path d="M3 17h18M5 17V9h4v8M10 17V5h4v12M15 17v-6h4v6"/></svg>';
 const ICON_SA = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 11l2 2 3.5-4"/></svg>';
 
 function mountShell(activeId, title, subtitle){
-  try { localStorage.setItem('musicApp.last', activeId === 'sa' ? 'sa/' : 'acquisition/'); } catch(e){}
+  const routes = {acquisition:'acquisition/', utilisasi:'utilisasi/', sa:'sa/'};
+  try { localStorage.setItem('musicApp.last', routes[activeId] || 'acquisition/'); } catch(e){}
   const header = document.querySelector('header.top');
   if (!header) return;
   header.innerHTML = `<div class="wrap top-inner">
@@ -300,6 +406,7 @@ function mountShell(activeId, title, subtitle){
     </div>
     <nav class="appnav" aria-label="Menu utama">
       <a href="${ROOT}acquisition/"${activeId === 'acquisition' ? ' aria-current="page"' : ''}>${ICON_ACQ}<span>Acquisition</span></a>
+      <a href="${ROOT}utilisasi/"${activeId === 'utilisasi' ? ' aria-current="page"' : ''}>${ICON_UTIL}<span>Utilisasi</span></a>
       <a href="${ROOT}sa/"${activeId === 'sa' ? ' aria-current="page"' : ''}>${ICON_SA}<span>EC</span></a>
     </nav>
     <div class="right">
@@ -340,8 +447,9 @@ const bandPill = v => { const b = bandOf(v); return b ? `<span class="bd ${b.toL
 
 window.DM = {
   EX_ID, EX_URL, CENTERS, CCOLOR, INSTRUMENTS, EC_ROSTER, EC_ENTRIES, matchEC,
+  MUSIC_ROOMS_PRIVATE, MUSIC_ROOMS_GROUP, MUSIC_ROOMS, GROUP_CAP_PER_SLOT, SLOTS_PER_DAY, TEACHER_WEEKLY_CAP, DAYS_ORDER,
   ROOT, esc, T, lsGet, lsSet, fmt, fmtPct, fmtRp, fmtTime, num,
   TODAY, CUR_MONTH, addDays, isoWeekOf, mondayOf, monthLabel, monthShort, dayLabel, weekRangeShort,
-  loadAll, mountShell, centerChips, kpi, bars, tbl, cvrTone, bandOf, bandPill
+  loadAll, loadUtil, mountShell, centerChips, kpi, bars, tbl, cvrTone, bandOf, bandPill
 };
 })();
