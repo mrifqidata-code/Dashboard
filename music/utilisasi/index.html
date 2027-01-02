@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="../assets/music.css?v=20270102">
+<link rel="stylesheet" href="../assets/music.css?v=20270102b">
 </head>
 <body>
 <header class="top"></header>
@@ -30,12 +30,13 @@
 </div>
 
 <main class="wrap">
+  <div class="time-tabs" id="timeTabs" role="group" aria-label="Filter jam sesi" hidden></div>
   <div class="notice err" id="errBox" hidden></div>
   <div id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
   <div class="foot" id="foot"></div>
 </main>
 
-<script src="../assets/music.js?v=20270102"></script>
+<script src="../assets/music.js?v=20270102b"></script>
 <script>
 (function(){
 'use strict';
@@ -44,7 +45,8 @@ const $ = s => document.querySelector(s);
 M.mountShell('utilisasi', 'Utilisasi Kelas · Sparks Music', 'PLU · PPN · SDJ · Room & Teacher');
 
 const UI_KEY = 'musicApp.utilUi.v1';
-let ui = Object.assign({center:'ALL', format:'ALL', dayMode:'ALL'}, M.lsGet(UI_KEY) || {});
+let ui = Object.assign({center:'ALL', format:'ALL', dayMode:'ALL', tms:[]}, M.lsGet(UI_KEY) || {});
+if (!Array.isArray(ui.tms)) ui.tms = [];
 let data = null, pulling = false;
 
 function setStatus(kind, text){ const el = $('#status'); el.className = 'sync ' + kind; el.textContent = text; el.title = text; }
@@ -52,15 +54,17 @@ function saveUi(){ M.lsSet(UI_KEY, ui); }
 function utilTone(v){ return v == null ? '' : v >= 70 ? 'g' : v < 30 ? 'r' : 'y'; }
 
 function dayCountFor(mode){ return mode === 'weekday' ? 5 : mode === 'weekend' ? 2 : 7; }
-function capFor(centerCount, format, dayMode){
+function slotsPerDayFor(tms){ return (Array.isArray(tms) && tms.length) ? tms.length : M.SLOTS_PER_DAY; }
+function capFor(centerCount, format, dayMode, tms){
   const days = dayCountFor(dayMode);
+  const spd = slotsPerDayFor(tms);
   const privRooms = format === 'Group' ? 0 : M.MUSIC_ROOMS_PRIVATE.length;
   const grpRooms = format === 'Private' ? 0 : M.MUSIC_ROOMS_GROUP.length;
-  const privSlots = centerCount * privRooms * days * M.SLOTS_PER_DAY;
-  const grpSlots = centerCount * grpRooms * days * M.SLOTS_PER_DAY;
+  const privSlots = centerCount * privRooms * days * spd;
+  const grpSlots = centerCount * grpRooms * days * spd;
   const totalSlots = privSlots + grpSlots;
   const totalSeats = privSlots * 1 + grpSlots * M.GROUP_CAP_PER_SLOT;
-  return { privSlots, grpSlots, totalSlots, totalSeats };
+  return { privSlots, grpSlots, totalSlots, totalSeats, spd };
 }
 
 function filterSlots(slots, opts){
@@ -68,17 +72,19 @@ function filterSlots(slots, opts){
   const c = opts.center !== undefined ? opts.center : ui.center;
   const f = opts.format !== undefined ? opts.format : ui.format;
   const d = opts.dayMode !== undefined ? opts.dayMode : ui.dayMode;
+  const tms = opts.tms !== undefined ? opts.tms : ui.tms;
   return slots.filter(r => {
     if (c !== 'ALL' && r.c !== c) return false;
     if (f !== 'ALL' && r.format !== f) return false;
     if (d === 'weekday' && r.isWeekend) return false;
     if (d === 'weekend' && !r.isWeekend) return false;
+    if (Array.isArray(tms) && tms.length && !tms.includes(r.tm || '(Kosong)')) return false;
     return true;
   });
 }
 
-function aggUtil(list, centerCount, format, dayMode){
-  const cap = capFor(centerCount, format, dayMode);
+function aggUtil(list, centerCount, format, dayMode, tms){
+  const cap = capFor(centerCount, format, dayMode, tms);
   const uniqSlots = new Set();
   const uniqPriv = new Set();
   const uniqGrp = new Set();
@@ -123,16 +129,37 @@ function render(){
   syncControls();
   if (!data) return;
 
+  const baseSlots = filterSlots(data.slots, {tms:[]});
+  const tmCounts = new Map();
+  for (const r of baseSlots){ const k = r.tm || '(Kosong)'; tmCounts.set(k, (tmCounts.get(k) || 0) + 1); }
+  const timeList = [...tmCounts.keys()].sort((a, b) => (a === '(Kosong)') - (b === '(Kosong)') || a.localeCompare(b));
+  ui.tms = ui.tms.filter(t => timeList.includes(t));
+  const isAllTm = ui.tms.length === 0;
+
+  const timeTabsEl = $('#timeTabs');
+  if (timeList.length){
+    timeTabsEl.hidden = false;
+    timeTabsEl.innerHTML = `<span class="tlabel">Jam</span>` +
+      [`<button type="button" data-tm="ALL" aria-pressed="${isAllTm}">Semua jam<span class="cnt">${fmt(baseSlots.length)}</span></button>`]
+      .concat(timeList.map(t => `<button type="button" data-tm="${esc(t)}" aria-pressed="${!isAllTm && ui.tms.includes(t)}">${esc(t)}<span class="cnt">${fmt(tmCounts.get(t))}</span></button>`))
+      .join('');
+  } else {
+    timeTabsEl.hidden = true;
+    timeTabsEl.innerHTML = '';
+  }
+
   const centerCount = ui.center === 'ALL' ? M.CENTERS.length : 1;
+  const tmLabel = isAllTm ? '' : (ui.tms.length <= 3 ? 'Jam ' + ui.tms.join(', ') : `${ui.tms.length} jam`);
   const scopeParts = [
     ui.center === 'ALL' ? 'Semua center (PLU · PPN · SDJ)' : ui.center,
     ui.format === 'ALL' ? 'Private + Group' : ui.format,
-    ui.dayMode === 'ALL' ? 'Senin–Minggu' : (ui.dayMode === 'weekday' ? 'Weekday (Sen–Jum)' : 'Weekend (Sab–Min)')
-  ];
+    ui.dayMode === 'ALL' ? 'Senin–Minggu' : (ui.dayMode === 'weekday' ? 'Weekday (Sen–Jum)' : 'Weekend (Sab–Min)'),
+    tmLabel
+  ].filter(Boolean);
   $('#sub').textContent = scopeParts.join(' · ');
 
   const inScope = filterSlots(data.slots);
-  const t = aggUtil(inScope, centerCount, ui.format, ui.dayMode);
+  const t = aggUtil(inScope, centerCount, ui.format, ui.dayMode, ui.tms);
 
   let html = `<div class="kpis kpis4">
     ${M.kpi('Util Slot / Room %', fmtPct(t.utilSlot), `${fmt(t.slotsUsed)} slot terisi ÷ ${fmt(t.cap.totalSlots)} slot kap.`, utilTone(t.utilSlot))}
@@ -144,7 +171,7 @@ function render(){
   // Per Center (saat ALL)
   if (ui.center === 'ALL'){
     const cRows = M.CENTERS.map(c => {
-      const u = aggUtil(filterSlots(data.slots, {center:c}), 1, ui.format, ui.dayMode);
+      const u = aggUtil(filterSlots(data.slots, {center:c}), 1, ui.format, ui.dayMode, ui.tms);
       const badge = `<span class="chip"><span class="cdot" style="background:${M.CCOLOR[c]};margin-right:5px"></span>${c}</span>`;
       return {
         cells:[badge, fmt(u.students), fmt(u.slotsUsed), fmt(u.cap.totalSlots), fmtPct(u.utilSlot), fmtPct(u.utilPriv), fmtPct(u.utilGrp), fmtPct(u.utilMember), fmt(u.teachers), fmtPct(u.utilTeacher)],
@@ -162,7 +189,7 @@ function render(){
 
   // Per Hari + Per Instrumen
   const activeDays = ui.dayMode === 'weekday' ? M.DAYS_ORDER.slice(0, 5) : ui.dayMode === 'weekend' ? M.DAYS_ORDER.slice(5) : M.DAYS_ORDER;
-  const dayCapPerDay = capFor(centerCount, ui.format, 'ALL').totalSlots / 7;
+  const dayCapPerDay = capFor(centerCount, ui.format, 'ALL', ui.tms).totalSlots / 7;
   const dayStats = activeDays.map(d => {
     const list = inScope.filter(r => r.day === d);
     const uniq = new Set(list.map(r => `${r.c}|${r.room !== '(Kosong)' ? r.room : r.sid}|${r.day}|${r.tm}`)).size;
@@ -184,7 +211,7 @@ function render(){
     <div class="card"><h3>Util Slot % per hari</h3>${M.bars(
       dayStats.map(x => ({label:x.label, value:x.pct, tone:utilTone(x.pct), text:fmtPct(x.pct), sub:`${fmt(x.used)}/${fmt(dayCapPerDay)} slot`})),
       {max: 100}
-    )}<p class="note">Kapasitas per hari = ${fmt(dayCapPerDay)} slot (${centerCount} center × ${ui.format==='Private'?10:ui.format==='Group'?2:12} room × ${M.SLOTS_PER_DAY} slot).</p></div>
+    )}<p class="note">Kapasitas per hari = ${fmt(dayCapPerDay)} slot (${centerCount} center × ${ui.format==='Private'?10:ui.format==='Group'?2:12} room × ${t.cap.spd} slot).</p></div>
     <div class="card"><h3>Distribusi jadwal per instrumen</h3>${instStats.length
       ? M.bars(instStats.map(x => ({label:x.label, value:x.seats, text:`${fmt(x.seats)} kursi`, sub:`${fmt(x.slots)} slot`})), {max: Math.max(1, ...instStats.map(x => x.seats))})
       : '<p class="note">Belum ada jadwal aktif.</p>'}
@@ -193,7 +220,7 @@ function render(){
 
   // Per Ruangan (P1-P10, G1-G2) + Per Jam Sesi
   const roomsList = ui.format === 'Private' ? M.MUSIC_ROOMS_PRIVATE : ui.format === 'Group' ? M.MUSIC_ROOMS_GROUP : M.MUSIC_ROOMS;
-  const roomCap = centerCount * dayCountFor(ui.dayMode) * M.SLOTS_PER_DAY;
+  const roomCap = centerCount * dayCountFor(ui.dayMode) * t.cap.spd;
   const roomStats = roomsList.map(rm => {
     const list = inScope.filter(r => r.room === rm);
     const uniq = new Set(list.map(r => `${r.c}|${r.room}|${r.day}|${r.tm}`)).size;
@@ -295,6 +322,19 @@ async function load(force){
   }
 }
 
+$('#timeTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tm]'); if (!b) return;
+  const v = b.dataset.tm;
+  if (v === 'ALL'){
+    ui.tms = [];
+  } else {
+    const idx = ui.tms.indexOf(v);
+    if (idx >= 0) ui.tms.splice(idx, 1);
+    else ui.tms.push(v);
+    ui.tms.sort((a, b) => (a === '(Kosong)') - (b === '(Kosong)') || a.localeCompare(b));
+  }
+  saveUi(); render();
+});
 $('#fmtSeg').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (!b) return; ui.format = b.dataset.f; saveUi(); render(); });
 $('#daySeg').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (!b) return; ui.dayMode = b.dataset.d; saveUi(); render(); });
 $('#pullBtn').addEventListener('click', () => load(true));

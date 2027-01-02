@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="../assets/music.css?v=20270102">
+<link rel="stylesheet" href="../assets/music.css?v=20270102b">
 </head>
 <body>
 <header class="top"></header>
@@ -32,13 +32,14 @@
 </div>
 
 <main class="wrap">
+  <div class="time-tabs" id="timeTabs" role="group" aria-label="Filter jam sesi" hidden></div>
   <div class="notice info" id="snapBox" hidden></div>
   <div class="notice err" id="errBox" hidden></div>
   <div id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
   <div class="foot" id="foot"></div>
 </main>
 
-<script src="../assets/music.js?v=20270102"></script>
+<script src="../assets/music.js?v=20270102b"></script>
 <script>
 (function(){
 'use strict';
@@ -47,7 +48,8 @@ const $ = s => document.querySelector(s);
 M.mountShell('acquisition', 'Acquisition · Sparks Music', 'PLU · PPN · SDJ');
 
 const UI_KEY = 'musicApp.acqUi.v1';
-let ui = Object.assign({mode:'month', center:'ALL', day:M.TODAY, week:M.isoWeekOf(M.TODAY), month:M.CUR_MONTH}, M.lsGet(UI_KEY) || {});
+let ui = Object.assign({mode:'month', center:'ALL', tms:[], day:M.TODAY, week:M.isoWeekOf(M.TODAY), month:M.CUR_MONTH}, M.lsGet(UI_KEY) || {});
+if (!Array.isArray(ui.tms)) ui.tms = [];
 let data = null, pulling = false;
 let availMonths = [], availWeeks = [], minDate = '2026-09-01', maxDate = M.TODAY;
 
@@ -128,7 +130,33 @@ function render(){
   $('#sub').textContent = `${pLabel} · ${scopeLabel}`;
 
   const inPeriod = data.trials.filter(r => ui.mode === 'all' || (r.d >= from && r.d <= to));
-  const inScope = inPeriod.filter(r => ui.center === 'ALL' || r.c === ui.center);
+  const inPeriodCenter = inPeriod.filter(r => ui.center === 'ALL' || r.c === ui.center);
+
+  // Filter jam sesi multi-select (kolom E Time di Books/Regist Trial); [] = Semua jam
+  const tmKey = r => r.tm || '(Kosong)';
+  const tmCounts = new Map();
+  for (const r of inPeriodCenter){ const k = tmKey(r); tmCounts.set(k, (tmCounts.get(k) || 0) + 1); }
+  const timeList = [...tmCounts.keys()].sort((a, b) => (a === '(Kosong)') - (b === '(Kosong)') || a.localeCompare(b));
+  ui.tms = ui.tms.filter(t => timeList.includes(t));
+  const isAllTm = ui.tms.length === 0;
+  const tmMatch = r => isAllTm || ui.tms.includes(tmKey(r));
+
+  const timeTabsEl = $('#timeTabs');
+  if (timeList.length){
+    timeTabsEl.hidden = false;
+    timeTabsEl.innerHTML = `<span class="tlabel">Jam</span>` +
+      [`<button type="button" data-tm="ALL" aria-pressed="${isAllTm}">Semua jam<span class="cnt">${fmt(inPeriodCenter.length)}</span></button>`]
+      .concat(timeList.map(t => `<button type="button" data-tm="${esc(t)}" aria-pressed="${!isAllTm && ui.tms.includes(t)}">${esc(t)}<span class="cnt">${fmt(tmCounts.get(t))}</span></button>`))
+      .join('');
+  } else {
+    timeTabsEl.hidden = true;
+    timeTabsEl.innerHTML = '';
+  }
+
+  const tmLabel = isAllTm ? '' : (ui.tms.length <= 3 ? 'Jam ' + ui.tms.join(', ') : `${ui.tms.length} jam`);
+  $('#sub').textContent = [pLabel, scopeLabel, tmLabel].filter(Boolean).join(' · ');
+
+  const inScope = inPeriodCenter.filter(tmMatch);
   const t = aggTrials(inScope);
   const rev = revenueIn(data.students, from, to, ui.center, ui.mode === 'all');
   const suPct = t.leads ? t.su / t.leads * 100 : null;
@@ -148,7 +176,7 @@ function render(){
   if (ui.center === 'ALL'){
     html += `<div class="sec-head"><h2>Per center</h2><span class="note" style="margin:0">${esc(pLabel)}</span></div><div class="grid3">`;
     for (const c of M.CENTERS){
-      const tc = aggTrials(inPeriod.filter(r => r.c === c));
+      const tc = aggTrials(inPeriod.filter(r => r.c === c && tmMatch(r)));
       const rc = revenueIn(data.students, from, to, c, ui.mode === 'all');
       const cCvr = tc.su ? tc.paid / tc.su * 100 : null;
       const cSuP = tc.leads ? tc.su / tc.leads * 100 : null;
@@ -194,6 +222,19 @@ function render(){
       M.tbl(['Instrumen','Leads','Show Up','Show Up %','DP','FP + DP+FP','Total Paid','CVR'], iRows);
   }
 
+  // Tabel Per Jam Sesi
+  const shownTimes = isAllTm ? timeList : ui.tms;
+  if (shownTimes.length){
+    const tmRows = shownTimes.map(tm => {
+      const tt = aggTrials(inPeriodCenter.filter(r => tmKey(r) === tm));
+      const c = tt.su ? tt.paid / tt.su * 100 : null;
+      return {cells:[esc(tm), fmt(tt.leads), fmt(tt.su), fmtPct(tt.leads ? tt.su/tt.leads*100 : null), fmt(tt.dp), fmt(tt.full), fmt(tt.paid), fmtPct(c)], tones:['','','','','','','', M.cvrTone(c)]};
+    });
+    tmRows.push({cls:'tot', cells:['TOTAL', fmt(t.leads), fmt(t.su), fmtPct(suPct), fmt(t.dp), fmt(t.full), fmt(t.paid), fmtPct(cvr)], tones:['','','','','','','', M.cvrTone(cvr)]});
+    html += `<div class="sec-head"><h2>Per sesi (Jam)</h2><span class="src-tag">Books/Regist Trial · kol. E (Time)</span></div>` +
+      M.tbl(['Jam Sesi','Leads','Show Up','Show Up %','DP','FP + DP+FP','Total Paid','CVR'], tmRows);
+  }
+
   // Tabel Per Source Lead (dari Student Database)
   const sdScope = data.students.filter(s => {
     if (ui.center !== 'ALL' && s.c !== ui.center) return false;
@@ -224,7 +265,7 @@ function render(){
   }
 
   // Tren Bulanan (Sep – Des 2026)
-  const allCenterTrials = data.trials.filter(r => ui.center === 'ALL' || r.c === ui.center);
+  const allCenterTrials = data.trials.filter(r => (ui.center === 'ALL' || r.c === ui.center) && tmMatch(r));
   const mRows = availMonths.slice().reverse().map(mo => {
     const [y, m] = mo.split('-').map(Number);
     const last = new Date(y, m, 0).getDate();
@@ -281,6 +322,19 @@ async function load(force){
   }
 }
 
+$('#timeTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tm]'); if (!b) return;
+  const v = b.dataset.tm;
+  if (v === 'ALL'){
+    ui.tms = [];
+  } else {
+    const idx = ui.tms.indexOf(v);
+    if (idx >= 0) ui.tms.splice(idx, 1);
+    else ui.tms.push(v);
+    ui.tms.sort((a, b) => (a === '(Kosong)') - (b === '(Kosong)') || a.localeCompare(b));
+  }
+  saveUi(); render();
+});
 $('#modeSeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-m]'); if (!b) return;
   ui.mode = b.dataset.m; saveUi(); render();

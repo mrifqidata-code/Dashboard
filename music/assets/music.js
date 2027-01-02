@@ -192,8 +192,8 @@ function extractCenter(s){
 function parseTrials(text){
   const rows = parseCSV(text);
   const compact = (rows[0] || []).length <= 10;
-  // compact (tq 7 kolom): C, D, H, T, U, Y, AA -> 0..6
-  const ix = compact ? {c:0, d:1, inst:2, ec:3, su:4, fee:5, amt:6} : {c:2, d:3, inst:7, ec:19, su:20, fee:24, amt:26};
+  // compact (tq 8 kolom): C, D, E, H, T, U, Y, AA -> 0..7
+  const ix = compact ? {c:0, d:1, tm:2, inst:3, ec:4, su:5, fee:6, amt:7} : {c:2, d:3, tm:4, inst:7, ec:19, su:20, fee:24, amt:26};
   const out = [];
   for (let i = 1; i < rows.length; i++){
     const r = rows[i];
@@ -202,6 +202,7 @@ function parseTrials(text){
     if (!d) continue;
     const center = extractCenter(r[ix.c]);
     if (!center) continue;
+    const tm = normTime(r[ix.tm]);
     const inst = T(r[ix.inst]) || 'Lainnya';
     const ecRaw = T(r[ix.ec]);
     const showUp = T(r[ix.su]).toLowerCase() === 'yes';
@@ -218,6 +219,7 @@ function parseTrials(text){
       m: d.slice(0, 7),
       w: isoWeekOf(d),
       c: center,
+      tm,
       inst,
       ec: ecRaw,
       su: showUp ? 1 : 0,
@@ -367,14 +369,14 @@ async function loadUtil(force){
   return data;
 }
 
-const CACHE_KEY = 'musicApp.data.v2';
+const CACHE_KEY = 'musicApp.data.v3';
 async function loadAll(force){
   const cached = lsGet(CACHE_KEY);
   if (!force && cached && cached.trials && cached.students && (Date.now() - cached.pulledAt < 5 * 60 * 1000)){
     return cached;
   }
   const [trRes, sdRes] = await Promise.all([
-    fetchSheet('Books/Regist Trial', 'snapshot-trials.csv', 'select C, D, H, T, U, Y, AA where D is not null'),
+    fetchSheet('Books/Regist Trial', 'snapshot-trials.csv', 'select C, D, E, H, T, U, Y, AA where D is not null'),
     fetchSheet('Student Database', 'snapshot-students.csv', 'select C, D, K, N, R, S, V, W where C is not null')
   ]);
   const data = {
